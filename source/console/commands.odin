@@ -8,10 +8,10 @@ import "rico16:cart"
 import "rico16:luabind"
 
 HELP := [?]string {
-	"load <cart>: load a .r16 or .lua cart",
+	"load <cart>: load a .r16, .r16.png or .lua cart",
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
-	"save [name]: save the cart as .r16",
+	"save [name]: save the cart as .r16 or .r16.png with label",
 	"ls: list carts and folders",
 	"cd [folder]: change folder",
 	"cls: clear the shell/screen",
@@ -64,7 +64,7 @@ find_cart :: proc(name: string) -> string {
 		return name
 	}
 
-	for ext in ([]string{".r16", ".lua"}) {
+	for ext in ([]string{".r16", ".r16.png", ".lua"}) {
 		p := strings.concatenate({name, ext}, context.temp_allocator)
 		if os.is_file(p) {
 			return p
@@ -90,25 +90,21 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 	}
 
 	code: string
+	ok: bool
 
-	if strings.has_suffix(path, ".r16") {
-		c, ok := load_r16(con.rom, path)
-		if !ok {
-			shell_print(sh, fmt.tprintf("%s is not a rico16 cart", found), BAD)
-			delete(path)
-			return false
-		}
-		code = c
-	} else {
-		src, rerr := os.read_entire_file(path, context.temp_allocator)
-		if rerr != nil {
-			shell_print(sh, fmt.tprintf("can't read %s", found), BAD)
-			delete(path)
-			return false
-		}
-		con.rom.mode = .Standard
-		load_art(con.rom, path)
-		code = string(src)
+	switch {
+	case strings.has_suffix(path, ".r16.png"):
+		code, ok = load_png(con.rom, path)
+	case strings.has_suffix(path, ".r16"):
+		code, ok = load_r16(con.rom, path)
+	case:
+		code, ok = load_lua(con.rom, path)
+	}
+
+	if !ok {
+		shell_print(sh, fmt.tprintf("can't load %s", found), BAD)
+		delete(path)
+		return false
 	}
 
 	delete(con.code)
@@ -148,17 +144,32 @@ save_rom :: proc(con: ^Console, name: string) {
 	}
 
 	switch {
+	case strings.has_suffix(target, ".r16.png"):
 	case strings.has_suffix(target, ".png"):
-		shell_print(sh, "png carts aren't in yet", BAD)
-		return
+		target = strings.concatenate({strings.trim_suffix(target, ".png"), ".r16.png"}, context.temp_allocator)
 	case strings.has_suffix(target, ".lua"):
 		target = strings.concatenate({strings.trim_suffix(target, ".lua"), ".r16"}, context.temp_allocator)
 	case !strings.has_suffix(target, ".r16"):
 		target = strings.concatenate({target, ".r16"}, context.temp_allocator)
 	}
 
-	text := cart.write(con.rom, con.code, context.temp_allocator)
-	if err := os.write_entire_file(target, text); err != nil {
+	data: []byte
+	size: string
+
+	if strings.has_suffix(target, ".r16.png") {
+		png, used, err := cart.write_png(con.rom, con.code, make_label(target), context.temp_allocator)
+		if err != .None {
+			shell_print(sh, fmt.tprintf("cart too big: %d / %d bytes", used, cart.CAPACITY), BAD)
+			return
+		}
+		data = png
+		size = fmt.tprintf("%d / %d bytes", used, cart.CAPACITY)
+	} else {
+		data = transmute([]byte)cart.write(con.rom, con.code, context.temp_allocator)
+		size = fmt.tprintf("%d bytes", len(data))
+	}
+
+	if err := os.write_entire_file(target, data); err != nil {
 		shell_print(sh, fmt.tprintf("can't write %s: %v", target, err), BAD)
 		return
 	}
@@ -172,7 +183,7 @@ save_rom :: proc(con: ^Console, name: string) {
 	}
 
 	_, file := os.split_path(target)
-	shell_print(sh, fmt.tprintf("saved %s (%d bytes)", file, len(text)), GOOD)
+	shell_print(sh, fmt.tprintf("saved %s (%s)", file, size), GOOD)
 }
 
 list_dir :: proc(con: ^Console) {
@@ -193,7 +204,7 @@ list_dir :: proc(con: ^Console) {
 
 		if fi.type == .Directory {
 			shell_print(&con.shell, strings.concatenate({fi.name, "/"}, context.temp_allocator), PROMPT)
-		} else if strings.has_suffix(fi.name, ".r16") || strings.has_suffix(fi.name, ".lua") {
+		} else if strings.has_suffix(fi.name, ".r16") || strings.has_suffix(fi.name, ".r16.png") || strings.has_suffix(fi.name, ".lua") {
 			shell_print(&con.shell, fi.name, BRIGHT)
 		}
 	}

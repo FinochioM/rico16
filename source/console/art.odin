@@ -52,3 +52,32 @@ load_r16 :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
 
 	return
 }
+
+load_png :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
+	data, err := os.read_entire_file(path, context.temp_allocator)
+	if err != nil {
+		log.errorf("can't read %s: %v", path, err)
+		return
+	}
+
+	c, perr := cart.read_png(mem, data, context.temp_allocator)
+	if perr != .None {
+		log.errorf("%s: %v", path, perr)
+		return
+	}
+
+	return c, true
+}
+
+load_lua :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
+	data, err := os.read_entire_file(path, context.temp_allocator)
+	if err != nil {
+		log.errorf("can't read %s: %v", path, err)
+		return
+	}
+
+	mem.mode = .Standard
+	load_art(mem, path)
+
+	return string(data), true
+}
