@@ -144,11 +144,3 @@ draw_boot :: proc(mem: ^rico.Memory, frames: int) {
 	rico.print(mem, title, w / 2 - rico.text_width(mem, title) / 2, h / 2 - 8, BRIGHT)
 	rico.rectfill(mem, w / 2 - 40, h / 2 + 4, w / 2 - 40 + frames * 80 / BOOT_FRAMES, h / 2 + 6, GOOD)
 }
-
-draw_editor_stub :: proc(mem: ^rico.Memory) {
-	rico.cls(mem, 1)
-	rico.print(mem, "EDITORS", 4, 4, BRIGHT)
-
-	rico.print(mem, "nothing here yet", 4, 16, TEXT)
-	rico.print(mem, "esc: back to the shell", 4, 26, 3)
-}

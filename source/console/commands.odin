@@ -6,8 +6,10 @@ import "core:slice"
 import "core:strings"
 import "rico16:cart"
 import "rico16:luabind"
+import "rico16:editors"
 
 HELP := [?]string {
+	"new: start an empty cart",
 	"load <cart>: load a .r16, .r16.png or .lua cart",
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
@@ -32,6 +34,8 @@ run_command :: proc(con: ^Console, line: string) {
 		for h in HELP {
 			shell_print(sh, h)
 		}
+	case "new":
+		new_cart(con)
 	case "load":
 		if arg == "" {
 			shell_print(sh, "load what?", BAD)
@@ -113,6 +117,9 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 	delete(con.path)
 	con.path = path
 
+	editors.set_code(&con.ed, con.code)
+	con.ed.tokens = luabind.count_tokens(con.code)
+
 	watch_stop(&con.watch)
 	watch_start(&con.watch, con.path)
 
@@ -121,14 +128,53 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 	return true
 }
 
+new_cart :: proc(con: ^Console) {
+	luabind.unload(&con.game)
+	watch_stop(&con.watch)
+
+	cart.clear(con.rom)
+	con.rom.mode = .Standard
+
+	delete(con.code)
+	con.code = ""
+	delete(con.path)
+	con.path = ""
+
+	editors.set_code(&con.ed, "")
+	con.ed.tokens = 0
+
+	shell_print(&con.shell, "new cart, esc to edit it", GOOD)
+}
+
+sync_code :: proc(con: ^Console) {
+	if !con.ed.code.changed {
+		return
+	}
+
+	con.ed.code.changed = false
+	delete(con.code)
+	con.code = strings.clone(string(con.ed.code.text[:]))
+	con.ed.tokens = luabind.count_tokens(con.code)
+}
+
+status_from_shell :: proc(con: ^Console) {
+	if n := len(con.shell.lines); n > 0 {
+		l := con.shell.lines[n - 1]
+		editors.set_status(&con.ed, l.text, l.col)
+	}
+}
+
 run_game :: proc(con: ^Console) -> bool {
-	if con.path == "" {
-		shell_print(&con.shell, "nothing loaded", BAD)
+	if con.path == "" && con.code == "" {
+		shell_print(&con.shell, "nothing to run", BAD)
 		return false
 	}
 
+	name := con.path if con.path != "" else "untitled"
+	con.back = .Editor if con.state == .Editor else .Shell
+
 	con.ram^ = con.rom^
-	luabind.load(&con.game, con.ram, transmute([]byte)con.code, con.path)
+	luabind.load(&con.game, con.ram, transmute([]byte)con.code, name)
 	con.state = .Running
 
 	return true

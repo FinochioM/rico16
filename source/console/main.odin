@@ -8,6 +8,7 @@ import "rico16:luabind"
 import "rico16:platform"
 import "rico16:rico"
 import "rico16:backend_sdl3"
+import "rico16:editors"
 
 #assert(len(platform.Pad_Button) == len(rico.Button))
 #assert(size_of(platform.Pad_State) == size_of(rico.Buttons))
@@ -34,6 +35,8 @@ Console :: struct {
 	game: luabind.Cart,
 	watch: Watch,
 	boot: int,
+	ed: editors.Editors,
+	back: State,
 }
 
 console_init :: proc(con: ^Console) {
@@ -43,12 +46,14 @@ console_init :: proc(con: ^Console) {
 	con.ram = new(rico.Memory)
 	rico.init(con.rom, .Standard)
 	rico.init(con.ram, .Standard)
+	editors.init(&con.ed, con.rom)
 }
 
 console_destroy :: proc(con: ^Console) {
 	luabind.unload(&con.game)
 	watch_stop(&con.watch)
 	shell_destroy(&con.shell)
+	editors.destroy(&con.ed)
 
 	delete(con.code)
 	delete(con.path)
@@ -114,7 +119,7 @@ main :: proc() {
 			}
 		case .Running:
 			if .Escape in keys {
-				con.state = .Shell
+				con.state = con.back
 			} else if .Tab in keys {
 				next := rico.Mode((int(con.ram.mode) + 1) % len(rico.Mode))
 				rico.set_mode(con.ram, next)
@@ -122,6 +127,26 @@ main :: proc() {
 		case .Editor:
 			if .Escape in keys {
 				con.state = .Shell
+			} else {
+				input := editors.Input {
+					keys = keys,
+					typed = typed,
+					mods = pf.mods(),
+					shortcut = pf.shortcut(),
+					mouse = pf.mouse(),
+				}
+
+				action := editors.update(&con.ed, input)
+				sync_code(con)
+
+				switch action {
+				case .None:
+				case .Save:
+					save_rom(con, "")
+					status_from_shell(con)
+				case .Run:
+					run_game(con)
+				}
 			}
 		}
 
@@ -150,6 +175,7 @@ main :: proc() {
 			}
 
 			con.shell.blink += 1
+			con.ed.blink += 1
 			ticked = true
 			acc -= FRAME
 		}
@@ -173,7 +199,8 @@ main :: proc() {
 		case .Shell:
 			shell_draw(&con.shell)
 		case .Editor:
-			draw_editor_stub(screen)
+			screen = con.ed.mem
+			editors.draw(&con.ed)
 		case .Running:
 			screen = con.ram
 			if ticked {

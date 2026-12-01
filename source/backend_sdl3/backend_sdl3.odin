@@ -17,6 +17,9 @@ INTERFACE :: platform.Interface {
 	audio_queued = audio_queued,
 	audio_push = audio_push,
 	text_input = text_input,
+	mods = mods,
+	shortcut = shortcut,
+	mouse = mouse,
 }
 
 window: ^sdl.Window
@@ -28,6 +31,10 @@ audio: ^sdl.AudioStream
 pressed: platform.Keys
 typed: [64]u8
 typed_len: int
+wheel: int
+shortcut_key: u8
+
+REPEATS :: platform.Keys{.Backspace, .Delete, .Left, .Right, .Up, .Down, .Page_Up, .Page_Down}
 
 STICK_DEADZONE :: 12000
 
@@ -82,17 +89,26 @@ process_events :: proc() -> bool {
 
 	pressed = {}
 	typed_len = 0
+	wheel = 0
+	shortcut_key = 0
 
 	for sdl.PollEvent(&e) {
 		#partial switch e.type {
 			case .QUIT:
 				return false
 			case .KEY_DOWN:
-				if k, ok:= key_of(e.key.scancode); ok && (!e.key.repeat || k == .Backspace) {
+				if k, ok:= key_of(e.key.scancode); ok && (!e.key.repeat || k in REPEATS) {
 					pressed += {k}
 				}
+				if e.key.mod & sdl.KMOD_CTRL != {} {
+					shortcut_key = shortcut_of(e.key.scancode)
+				}
 			case .TEXT_INPUT:
-				typed_len += copy(typed[typed_len:], string(e.text.text))
+				if sdl.GetModState() & sdl.KMOD_CTRL == {} {
+					typed_len += copy(typed[typed_len:], string(e.text.text))
+				}
+			case .MOUSE_WHEEL:
+				wheel += int(e.wheel.integer_y)
 			case .GAMEPAD_ADDED:
 				open_gamepad(e.gdevice.which)
 			case .GAMEPAD_REMOVED:
@@ -257,4 +273,51 @@ key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 	}
 
 	return {}, false
+}
+
+mods :: proc() -> platform.Mods {
+	m := sdl.GetModState()
+	out: platform.Mods
+
+	if m & sdl.KMOD_CTRL != {} {out += {.Ctrl}}
+	if m & sdl.KMOD_SHIFT != {} {out += {.Shift}}
+
+	return out
+}
+
+shortcut :: proc() -> u8 {
+	return shortcut_key
+}
+
+mouse :: proc() -> platform.Mouse {
+	wx, wy: f32
+	b := sdl.GetMouseState(&wx, &wy)
+
+	x, y: f32
+	sdl.RenderCoordinatesFromWindow(renderer, wx, wy, &x, &y)
+
+	m := platform.Mouse {
+		x = int(x),
+		y = int(y),
+		wheel = wheel,
+	}
+
+	if .LEFT in b {m.buttons += {.Left}}
+	if .RIGHT in b {m.buttons += {.Right}}
+	if .MIDDLE in b {m.buttons += {.Middle}}
+
+	return m
+}
+
+shortcut_of :: proc(sc: sdl.Scancode) -> u8 {
+	#partial switch sc {
+		case .A..=.Z:
+			return 'a' + u8(int(sc) - int(sdl.Scancode.A))
+		case ._1..=._9:
+			return '1' + u8(int(sc) - int(sdl.Scancode._1))
+		case ._0:
+			return '0'
+	}
+
+	return 0
 }

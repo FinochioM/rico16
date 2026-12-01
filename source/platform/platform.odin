@@ -3,9 +3,28 @@ package platform
 // extra key that won't be part of the pad in the future
 Key :: enum u8 {
 	Tab, Escape, Enter, Backspace, Up, Down,
+	Left, Right, Home, End, Page_Up, Page_Down, Delete,
 }
 
 Keys :: bit_set[Key]
+
+Mod :: enum u8 {
+	Ctrl, Shift,
+}
+
+Mods :: bit_set[Mod; u8]
+
+Mouse_Button :: enum u8 {
+	Left, Right, Middle,
+}
+
+Mouse_Buttons :: bit_set[Mouse_Button; u8]
+
+Mouse :: struct {
+	x, y: int,
+	buttons: Mouse_Buttons,
+	wheel: int,
+}
 
 Pad_Button :: enum u8 {
 	Left, Right, Up, Down,
@@ -31,4 +50,7 @@ Interface :: struct #all_or_none {
 	audio_queued: proc()-> int,
 	audio_push: proc(samples: []f32),
 	text_input: proc() -> string,
+	mods: proc() -> Mods,
+	shortcut: proc() -> u8,
+	mouse: proc() -> Mouse,
 }
