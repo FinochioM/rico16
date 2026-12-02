@@ -22,6 +22,8 @@ INTERFACE :: platform.Interface {
 	mouse = mouse,
 	get_clipboard = get_clipboard,
 	set_clipboard = set_clipboard,
+	show_cursor = show_cursor,
+	set_icon = set_icon,
 }
 
 window: ^sdl.Window
@@ -35,6 +37,7 @@ typed: [64]u8
 typed_len: int
 wheel: int
 shortcut_key: u8
+cursor_shown := true
 
 REPEATS :: platform.Keys{.Backspace, .Delete, .Left, .Right, .Up, .Down, .Page_Up, .Page_Down}
 
@@ -286,6 +289,16 @@ key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 			return .Page_Down, true
 		case .DELETE:
 			return .Delete, true
+		case .F1:
+			return .F1, true
+		case .F2:
+			return .F2, true
+		case .F3:
+			return .F3, true
+		case .F4:
+			return .F4, true
+		case .F5:
+			return .F5, true
 	}
 
 	return {}, false
@@ -350,4 +363,31 @@ get_clipboard :: proc() -> string {
 
 set_clipboard :: proc(text: string) {
 	sdl.SetClipboardText(strings.clone_to_cstring(text, context.temp_allocator))
+}
+
+show_cursor :: proc(show: bool) {
+	if show == cursor_shown {
+		return
+	}
+
+	cursor_shown = show
+	if show {
+		_ = sdl.ShowCursor()
+	} else {
+		_ = sdl.HideCursor()
+	}
+}
+
+set_icon :: proc(pixels: []u32, width, height: int) {
+	if window == nil || len(pixels) < width * height {
+		return
+	}
+
+	s := sdl.CreateSurfaceFrom(i32(width), i32(height), .ARGB8888, raw_data(pixels), i32(width * 4))
+	if s == nil {
+		return
+	}
+	defer sdl.DestroySurface(s)
+
+	_ = sdl.SetWindowIcon(window, s)
 }

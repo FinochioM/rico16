@@ -4,6 +4,7 @@ import "core:strings"
 import "rico16:platform"
 import "rico16:rico"
 import "rico16:player"
+import "rico16:editors"
 
 TEXT :: 4
 BRIGHT :: 5
@@ -11,7 +12,6 @@ GOOD :: 9
 BAD :: 12
 PROMPT :: 15
 MAX_LINES :: 100
-BOOT_FRAMES :: 90
 
 Line :: struct {
 	text: string,
@@ -114,7 +114,7 @@ set_input :: proc(sh: ^Shell, s:string) {
 	append(&sh.input, s)
 }
 
-shell_draw :: proc(sh: ^Shell) {
+shell_draw :: proc(sh: ^Shell, ed: ^editors.Editors) {
 	mem := sh.mem
 	_, h := rico.screen_size(mem)
 
@@ -133,15 +133,6 @@ shell_draw :: proc(sh: ^Shell) {
 	x = rico.print(mem, string(sh.input[:]), x, y, BRIGHT)
 
 	if sh.blink / 20 % 2 == 0 {
-		rico.rectfill(mem, x, y, x + 3, y + 5, PROMPT)
+		editors.draw_cursor(ed, mem, x - 1, y, rico.SPACE_WIDTH + 2)
 	}
-}
-
-draw_boot :: proc(mem: ^rico.Memory, frames: int) {
-	w, h := rico.screen_size(mem)
-	title := "RICO-16"
-
-	rico.cls(mem, 0)
-	rico.print(mem, title, w / 2 - rico.text_width(mem, title) / 2, h / 2 - 8, BRIGHT)
-	rico.rectfill(mem, w / 2 - 40, h / 2 + 4, w / 2 - 40 + frames * 80 / BOOT_FRAMES, h / 2 + 6, GOOD)
 }

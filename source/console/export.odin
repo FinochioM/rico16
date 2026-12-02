@@ -8,7 +8,7 @@ import "rico16:platform"
 import "rico16:player"
 
 EXE_EXT :: ".exe" when ODIN_OS == .Windows else ""
-WEB_FILES := [?]string{"index.html", "rico16.js", "rico16.wasm"}
+WEB_FILES := [?]string{"index.html", "rico16.js", "rico16.wasm", "icon.png"}
 
 exported_cart :: proc() -> (png: []byte, ok: bool) {
 	exe, err := os.get_executable_path(context.temp_allocator)
@@ -38,7 +38,9 @@ play_exported :: proc(pf: platform.Interface, png: []byte) {
 	}
 	defer pf.shutdown()
 
-	p: player.Player
+	set_icon(pf)
+
+    p: player.Player
 	if !player.start(&p, pf, png, name) {
 		return
 	}

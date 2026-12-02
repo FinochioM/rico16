@@ -37,4 +37,5 @@ emcc -o "$out/rico16.js" "$out/rico16.wasm.o" "$lua/liblua.a" -O2 \
 
 rm "$out/rico16.wasm.o"
 cp web/index.html "$out/"
+if [ -f assets/icon/icon.png ]; then cp assets/icon/icon.png "$out/"; fi
 echo "built $out"

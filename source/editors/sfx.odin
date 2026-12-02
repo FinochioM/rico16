@@ -109,8 +109,8 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 
 @(private)
 stepper :: proc(ed: ^Editors, down, up: Rect, label: string) {
-	button(ed, down, "-", false)
-	button(ed, up, "+", false)
+	button(ed, down, "-", false, .Icons, int(Icon.Minus))
+	button(ed, up, "+", false, .Icons, int(Icon.Plus))
 
 	tw := rico.text_width(ed.mem, label)
 	rico.print(ed.mem, label, (down.x + down.w + up.x) / 2 - tw / 2, down.y + 1, TEXT)
@@ -126,7 +126,7 @@ sfx_draw :: proc(ed: ^Editors) {
 	stepper(ed, SPEED_DOWN, SPEED_UP, fmt.tprintf("spd %d", s.speed))
 	stepper(ed, LOOP_START_DOWN, LOOP_START_UP, fmt.tprintf("ls %d", s.loop_start))
 	stepper(ed, LOOP_END_DOWN, LOOP_END_UP, fmt.tprintf("le %d", s.loop_end))
-	button(ed, SFX_PLAY, "stop" if playing else "play", playing)
+	button(ed, SFX_PLAY, "stop" if playing else "play", playing, .Icons, int(Icon.Stop if playing else Icon.Play))
 
 	pitch_bottom := PITCH_AREA.y + PITCH_AREA.h - 1
 	vol_bottom := VOL_AREA.y + VOL_AREA.h - 1
@@ -161,10 +161,10 @@ sfx_draw :: proc(ed: ^Editors) {
 	}
 
 	for w in rico.Wave {
-		button(ed, wave_button(int(w)), WAVE_NAMES[w], w == ed.wave)
+		button(ed, wave_button(int(w)), WAVE_NAMES[w], w == ed.wave, .Waves, int(w))
 	}
 
 	for f in rico.Effect {
-		button(ed, fx_button(int(f)), FX_NAMES[f], f == ed.fx)
+		button(ed, fx_button(int(f)), FX_NAMES[f], f == ed.fx, .Fx, int(f))
 	}
 }

@@ -67,9 +67,25 @@ draw_sprite :: proc(ed: ^Editors, n, x, y, zoom: int, clip: Rect, solid := true)
 }
 
 @(private)
-button :: proc(ed: ^Editors, r: Rect, label: string, on: bool) {
+button :: proc(ed: ^Editors, r: Rect, label: string, on: bool, icon := Part.Icons, i := -1) {
 	mem := ed.mem
-	rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, ACCENT if on else BAR)
+	over := inside(ed, r)
+	if over {
+		ed.pointer = .Hand
+	}
+
+	if has(ed, .Button) {
+		row := 0
+		if over {row = 1}
+		if on {row = 2}
+		hslice(mem, ed.skin[.Button], r.x, r.y, r.w, row, CELL[.Button].y)
+	} else {
+		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, ACCENT if on else BAR)
+	}
+
+	if i >= 0 && cell(ed, icon, i, 1 if on else 0, r) {
+		return
+	}
 
 	tw := rico.text_width(mem, label)
 	rico.print(mem, label, r.x + (r.w - tw) / 2, r.y + 1, BG if on else TEXT)
@@ -107,11 +123,16 @@ draw_sheet :: proc(ed: ^Editors) {
 		draw_sprite(ed, ed.page * PAGE_SPRITES + i, x, y, 1, SHEET)
 	}
 
+	panel(ed, SHEET, false)
+
 	if ed.sprite / PAGE_SPRITES == ed.page {
 		i := ed.sprite % PAGE_SPRITES
 		x := SHEET.x + (i % rico.SHEET_COLS) * rico.SPRITE_SIZE
 		y := SHEET.y + (i / rico.SHEET_COLS) * rico.SPRITE_SIZE
-		frame(mem, {x, y, rico.SPRITE_SIZE, rico.SPRITE_SIZE}, ACCENT)
+		r := Rect{x, y, rico.SPRITE_SIZE, rico.SPRITE_SIZE}
+		if !outline(ed, .Select, r) {
+			frame(mem, r, ACCENT)
+		}
 	}
 
 	for i in 0..<PAGES {

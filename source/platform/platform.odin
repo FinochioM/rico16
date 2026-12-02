@@ -4,6 +4,7 @@ package platform
 Key :: enum u8 {
 	Tab, Escape, Enter, Backspace, Up, Down,
 	Left, Right, Home, End, Page_Up, Page_Down, Delete,
+	F1, F2, F3, F4, F5,
 }
 
 Keys :: bit_set[Key]
@@ -41,7 +42,7 @@ MAX_PADS :: 4
 Interface :: struct #all_or_none {
 	init: proc(title: string, width, height: int) -> bool,
 	shutdown: proc(),
-	process_events: proc() -> bool, // would be false when window close event gets called
+	process_events: proc() -> bool,
 	present: proc(pixels: []u32, width, height: int),
 	time: proc() -> f64,
 	key_pressed: proc(k: Key) -> bool,
@@ -55,4 +56,6 @@ Interface :: struct #all_or_none {
 	mouse: proc() -> Mouse,
 	get_clipboard: proc() -> string,
 	set_clipboard: proc(text: string),
+	show_cursor: proc(show: bool),
+	set_icon: proc(pixels: []u32, width, height: int),
 }

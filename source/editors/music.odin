@@ -80,7 +80,7 @@ music_draw :: proc(ed: ^Editors) {
 	playing := ed.mem.music.pattern
 
 	stepper(ed, BRUSH_DOWN, BRUSH_UP, fmt.tprintf("sfx %d", ed.brush))
-	button(ed, MUSIC_PLAY, "stop" if playing >= 0 else "play", playing >= 0)
+	button(ed, MUSIC_PLAY, "stop" if playing >= 0 else "play", playing >= 0, .Icons, int(Icon.Stop if playing >= 0 else Icon.Play))
 
 	for row in 0..<MUSIC_ROWS {
 		p := ed.music_top + row
@@ -105,7 +105,7 @@ music_draw :: proc(ed: ^Editors) {
 		}
 
 		for f in rico.Pattern_Flag {
-			button(ed, flag_rect(row, f), FLAG_LABELS[f], f in pat.flags)
+			button(ed, flag_rect(row, f), FLAG_LABELS[f], f in pat.flags, .Icons, int(Icon.Loop_Start) + int(f))
 		}
 	}
 }

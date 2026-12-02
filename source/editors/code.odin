@@ -456,7 +456,7 @@ code_draw :: proc(ed: ^Editors) {
 			if hi > end {
 				x1 += 3
 			}
-			rico.rectfill(mem, x0, y - 1, x1, y + 5, SELECTION)
+			rico.rectfill(mem, x0, y, x1, y + rico.LINE_HEIGHT - 1, SELECTION)
 		}
 
 		draw_code_line(mem, string(ce.text[start:end]), MARGIN - ce.left, y)
@@ -464,9 +464,18 @@ code_draw :: proc(ed: ^Editors) {
 
 	cl := line_of(ce, ce.cursor)
 	if ed.blink / 20 % 2 == 0 && cl >= ce.top && cl < ce.top + rows {
-		x := MARGIN - ce.left + x_of(mem, ce, ce.cursor) - 1
+		x := MARGIN - ce.left + x_of(mem, ce, ce.cursor)
 		y := BAR_H + 2 + (cl - ce.top) * rico.LINE_HEIGHT
-		rico.rectfill(mem, x, y - 1, x, y + 5, ACCENT)
+
+		ch: u8 = ' '
+		if ce.cursor < len(ce.text) && ce.text[ce.cursor] != '\n' {
+			ch = ce.text[ce.cursor]
+		}
+
+		draw_cursor(ed, mem, x - 1, y, char_w(mem, ch) + 1)
+		if ch != ' ' && ch != '\t' {
+			rico.glyph(mem, rune(ch), x, y, BG)
+		}
 	}
 }
 

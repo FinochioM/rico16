@@ -25,6 +25,11 @@ case "$os" in
   MINGW*|MSYS*|CYGWIN*)
     # no terminal window behind a release build (or an exported game)
     if [ "$mode" = release ]; then flags="$flags -subsystem:windows"; fi
+    # the exe's own icon (explorer, shortcuts, pinned taskbar), if there's an icon.ico
+    if [ -f assets/icon/icon.ico ]; then
+      printf '1 ICON "%s"\n' "$(cygpath -m "$PWD/assets/icon/icon.ico")" > "$out/rico16.rc"
+      flags="$flags -resource:$out/rico16.rc"
+    fi
     odin build source/console -out:"$out/rico16$ext" $flags -collection:rico16=source
     root="$(odin root)"
     cp "$root/vendor/sdl3/SDL3.dll" "$root/vendor/lua/5.4/windows/lua54.dll" "$out/"

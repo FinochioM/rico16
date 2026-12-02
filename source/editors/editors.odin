@@ -27,6 +27,14 @@ TAB_NAMES := [Tab]string {
 	.Music = "music",
 }
 
+TAB_KEYS := [Tab]platform.Key {
+	.Code = .F1,
+	.Sprite = .F2,
+	.Map = .F3,
+	.Sfx = .F4,
+	.Music = .F5,
+}
+
 Action :: enum u8 {
 	None, Save, Run, Copy,
 }
@@ -67,6 +75,11 @@ Editors :: struct {
 	brush: int,
 	pattern: int,
 	music_top: int,
+
+	skin: [Part]rico.Image,
+	skin_loaded: int,
+
+	pointer: Pointer,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
@@ -80,6 +93,7 @@ init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 
 destroy :: proc(ed: ^Editors) {
 	code_destroy(&ed.code)
+	skin_destroy(ed)
 	delete(ed.status)
 	free(ed.mem)
 }
@@ -115,9 +129,13 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		return .None
 	}
 
+	if tab_key(ed, input.keys) {
+		return .None
+	}
+
 	if clicked(ed, .Left) && ed.mouse.y < BAR_H {
 		for t in Tab {
-			x0, x1 := tab_span(ed.mem, t)
+			x0, x1 := tab_span(ed, t)
 			if ed.mouse.x >= x0 && ed.mouse.x <= x1 {
 				ed.tab = t
 			}
@@ -146,6 +164,7 @@ draw :: proc(ed: ^Editors) {
 	w, h := rico.screen_size(mem)
 
 	mem.palettes = ed.rom.palettes
+	ed.pointer = .Arrow
 
 	rico.cls(mem, BG)
 
@@ -162,9 +181,28 @@ draw :: proc(ed: ^Editors) {
 		music_draw(ed)
 	}
 
-	rico.rectfill(mem, 0, 0, w - 1, BAR_H - 1, BAR)
+	if ed.tab == .Code && ed.mouse.y >= BAR_H && ed.mouse.y < h - BAR_H {
+		ed.pointer = .Beam
+	}
+
+	if has(ed, .Topbar) {
+		rico.draw_image(mem, ed.skin[.Topbar], 0, 0)
+	} else {
+		rico.rectfill(mem, 0, 0, w - 1, BAR_H - 1, BAR)
+	}
+
 	for t in Tab {
-		x0, x1 := tab_span(mem, t)
+		x0, x1 := tab_span(ed, t)
+		r := Rect{x0, 0, x1 - x0 + 1, BAR_H}
+
+		if inside(ed, r) {
+			ed.pointer = .Hand
+		}
+
+		if cell(ed, .Tabs, int(t), 1 if t == ed.tab else 0, r) {
+			continue
+		}
+
 		col: u8 = DIM
 		if t == ed.tab {
 			rico.rectfill(mem, x0 - 2, 0, x1 + 2, BAR_H - 1, BG)
@@ -173,7 +211,12 @@ draw :: proc(ed: ^Editors) {
 		rico.print(mem, TAB_NAMES[t], x0, 1, col)
 	}
 
-	rico.rectfill(mem, 0, h - BAR_H, w - 1, h - 1, BAR)
+	if has(ed, .Statusbar) {
+		rico.draw_image(mem, ed.skin[.Statusbar], 0, h - BAR_H)
+	} else {
+		rico.rectfill(mem, 0, h - BAR_H, w - 1, h - 1, BAR)
+	}
+
 	if ed.status_left > 0 {
 		rico.print(mem, ed.status, 2, h - BAR_H + 1, ed.status_col)
 	} else {
@@ -212,10 +255,15 @@ stop_sound :: proc(ed: ^Editors) {
 }
 
 @(private)
-tab_span :: proc(mem: ^rico.Memory, tab: Tab) -> (x0, x1: int) {
+tab_span :: proc(ed: ^Editors, tab: Tab) -> (x0, x1: int) {
+	if has(ed, .Tabs) {
+		x0 = 4 + int(tab) * CELL[.Tabs].x
+		return x0, x0 + CELL[.Tabs].x - 1
+	}
+
 	x := 4
 	for t in Tab {
-		tw := rico.text_width(mem, TAB_NAMES[t])
+		tw := rico.text_width(ed.mem, TAB_NAMES[t])
 		if t == tab {
 			return x, x + tw - 1
 		}
@@ -228,4 +276,15 @@ tab_span :: proc(mem: ^rico.Memory, tab: Tab) -> (x0, x1: int) {
 @(private)
 clicked :: proc(ed: ^Editors, b: platform.Mouse_Button) -> bool {
 	return b in ed.mouse.buttons && b not_in ed.prev_buttons
+}
+
+tab_key :: proc(ed: ^Editors, keys: platform.Keys) -> bool {
+	for t in Tab {
+		if TAB_KEYS[t] in keys {
+			ed.tab = t
+			return true
+		}
+	}
+
+	return false
 }

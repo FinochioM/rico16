@@ -35,7 +35,7 @@ Console :: struct {
 	path: string,
 	game: luabind.Cart,
 	watch: Watch,
-	boot: int,
+	boot: Boot,
 	ed: editors.Editors,
 	back: State,
 }
@@ -48,6 +48,7 @@ console_init :: proc(con: ^Console) {
 	rico.init(con.rom, .Standard)
 	rico.init(con.ram, .Standard)
 	editors.init(&con.ed, con.rom)
+	boot_init(&con.boot, con.shell.mem)
 }
 
 console_destroy :: proc(con: ^Console) {
@@ -55,6 +56,7 @@ console_destroy :: proc(con: ^Console) {
 	watch_stop(&con.watch)
 	shell_destroy(&con.shell)
 	editors.destroy(&con.ed)
+	boot_destroy(&con.boot)
 
 	delete(con.code)
 	delete(con.path)
@@ -76,6 +78,8 @@ main :: proc() {
 		return
 	}
 	defer pf.shutdown()
+
+	set_icon(pf)
 
 	con := new(Console)
 	defer free(con)
@@ -114,11 +118,10 @@ main :: proc() {
 
 		switch con.state {
 		case .Boot:
-			if keys != {} || typed != "" {
-				con.state = .Shell
-			}
 		case .Shell:
 			if .Escape in keys {
+				con.state = .Editor
+			} else if editors.tab_key(&con.ed, keys) {
 				con.state = .Editor
 			} else if line, ok := shell_input(&con.shell, typed, keys); ok {
 				run_command(con, line)
@@ -126,6 +129,8 @@ main :: proc() {
 		case .Running:
 			if .Escape in keys {
 				con.state = con.back
+			} else if editors.tab_key(&con.ed, keys) {
+				con.state = .Editor
 			} else if .Tab in keys {
 				next := rico.Mode((int(con.ram.mode) + 1) % len(rico.Mode))
 				rico.set_mode(con.ram, next)
@@ -181,11 +186,9 @@ main :: proc() {
 				luabind.update(&con.game)
 			}
 
-			if con.state == .Boot {
-				con.boot += 1
-				if con.boot >= BOOT_FRAMES {
-					con.state = .Shell
-				}
+			loaded := editors.skin_step(&con.ed)
+			if con.state == .Boot && boot_tick(&con.boot, loaded) {
+				con.state = .Shell
 			}
 
 			con.shell.blink += 1
@@ -211,9 +214,9 @@ main :: proc() {
 
 		switch con.state {
 		case .Boot:
-			draw_boot(screen, con.boot)
+			boot_draw(&con.boot, screen)
 		case .Shell:
-			shell_draw(&con.shell)
+			shell_draw(&con.shell, &con.ed)
 		case .Editor:
 			screen = con.ed.mem
 			editors.draw(&con.ed)
@@ -226,6 +229,15 @@ main :: proc() {
 				}
 			}
 		}
+
+		own_mouse := false
+		#partial switch con.state {
+		case .Shell:
+			own_mouse = editors.draw_mouse(&con.ed, screen, pf.mouse(), .Arrow)
+		case .Editor:
+			own_mouse = editors.draw_mouse(&con.ed, screen, pf.mouse(), con.ed.pointer)
+		}
+		pf.show_cursor(!own_mouse)
 
 		w, h := rico.screen_size(screen)
 		rico.to_rgb(screen, pixels)

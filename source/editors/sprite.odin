@@ -127,26 +127,31 @@ sprite_draw :: proc(ed: ^Editors) {
 	screen := Rect{0, 0, w, h}
 
 	draw_sprite(ed, n, CANVAS.x, CANVAS.y, ZOOM, CANVAS)
-	frame(mem, CANVAS, BAR)
+	panel(ed, CANVAS)
 
 	if inside(ed, CANVAS) {
 		x := CANVAS.x + (m.x - CANVAS.x) / ZOOM * ZOOM
 		y := CANVAS.y + (m.y - CANVAS.y) / ZOOM * ZOOM
-		rico.rect(mem, x, y, x + ZOOM - 1, y + ZOOM - 1, ACCENT)
+		if !outline(ed, .Pixel, {x, y, ZOOM, ZOOM}) {
+			rico.rect(mem, x, y, x + ZOOM - 1, y + ZOOM - 1, ACCENT)
+		}
 	}
 
 	for c in 0..<16 {
 		fill_pal(mem, swatch_rect(c), u8(c), p)
 	}
-	frame(mem, swatch_rect(int(ed.color)), ACCENT)
+	panel(ed, SWATCHES, false)
+	if !outline(ed, .Swatch, swatch_rect(int(ed.color))) {
+		frame(mem, swatch_rect(int(ed.color)), ACCENT)
+	}
 
-	button(ed, PAL_DOWN, "-", false)
-	button(ed, PAL_UP, "+", false)
+	button(ed, PAL_DOWN, "-", false, .Icons, int(Icon.Minus))
+	button(ed, PAL_UP, "+", false, .Icons, int(Icon.Plus))
 	label := fmt.tprintf("pal %d", p)
 	rico.print(mem, label, (PAL_DOWN.x + PAL_DOWN.w + PAL_UP.x) / 2 - rico.text_width(mem, label) / 2, PAL_DOWN.y + 1, TEXT)
 
-	button(ed, PEN, "pen", ed.tool == .Pen)
-	button(ed, FILL, "fill", ed.tool == .Fill)
+	button(ed, PEN, "pen", ed.tool == .Pen, .Icons, int(Icon.Pen))
+	button(ed, FILL, "fill", ed.tool == .Fill, .Icons, int(Icon.Fill))
 
 	draw_sprite(ed, n, PREVIEW_X, PREVIEW_Y, 1, screen)
 	draw_sprite(ed, n, PREVIEW_X + 20, PREVIEW_Y, 2, screen)

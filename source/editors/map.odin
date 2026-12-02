@@ -95,7 +95,7 @@ map_draw :: proc(ed: ^Editors) {
 	if cx, cy, ok := map_cell(ed); ok {
 		x := MAP_VIEW.x + cx * S - ed.map_x
 		y := MAP_VIEW.y + cy * S - ed.map_y
-		if y >= MAP_VIEW.y && y + S <= MAP_VIEW.y + MAP_VIEW.h {
+		if y >= MAP_VIEW.y && y + S <= MAP_VIEW.y + MAP_VIEW.h && !outline(ed, .Select, {x, y, S, S}) {
 			rico.rect(mem, x, y, x + S - 1, y + S - 1, ACCENT)
 		}
 	}
