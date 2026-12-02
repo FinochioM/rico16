@@ -17,7 +17,10 @@ case "$os" in
     # odin links with rpath $ORIGIN, so a libSDL3 next to the binary wins.
     # keep a copy there so exported games can carry it.
     lib="$(ldd "$out/rico16" | awk '/libSDL3/ {print $3}')"
-    if [ -f "$lib" ]; then cp -L "$lib" "$out/"; fi
+    # (after the first build ldd already finds that copy, so skip it then)
+    if [ -f "$lib" ] && [ "$(realpath "$lib")" != "$(realpath "$out")/$(basename "$lib")" ]; then
+      cp -L "$lib" "$out/"
+    fi
     ;;
   MINGW*|MSYS*|CYGWIN*)
     # no terminal window behind a release build (or an exported game)

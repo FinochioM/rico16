@@ -59,12 +59,12 @@ get_mem :: proc "c" (L: ^lua.State) -> ^rico.Memory {
 
 @(private)
 arg_int :: proc "c" (L: ^lua.State, i: c.int) -> int {
-	return int(math.floor(f64(lua.L_checknumber(L, i))))
+	return int(math.floor(f64(check_number(L, i))))
 }
 
 @(private)
 opt_int :: proc "c" (L: ^lua.State, i: c.int, def: int) -> int {
-	return int(math.floor(f64(lua.L_optnumber(L, i, lua.Number(def)))))
+	return int(math.floor(f64(opt_number(L, i, Number(def)))))
 }
 
 @(private)
@@ -89,7 +89,7 @@ l_pset :: proc "c" (L: ^lua.State) -> c.int {
 @(private)
 l_pget :: proc "c" (L: ^lua.State) ->c.int {
 	context = runtime.default_context()
-	lua.pushinteger(L, lua.Integer(rico.pget(get_mem(L), arg_int(L, 1), arg_int(L, 2))))
+	push_integer(L, Integer(rico.pget(get_mem(L), arg_int(L, 1), arg_int(L, 2))))
 	return 1
 }
 
@@ -133,7 +133,7 @@ l_print :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 	s := string(lua.L_tostring(L, 1, nil))
 	x := rico.print(get_mem(L), s, opt_int(L, 2, 0), opt_int(L, 3, 0), arg_col(L, 4))
-	lua.pushinteger(L, lua.Integer(x))
+	push_integer(L, Integer(x))
 	return 1
 }
 
@@ -166,7 +166,7 @@ l_btnp :: proc "c" (L: ^lua.State) -> c.int {
 
 @(private)
 opt_num :: proc "c" (L: ^lua.State, i: c.int, def: f64) -> f64 {
-	return f64(lua.L_optnumber(L, i, lua.Number(def)))
+	return f64(opt_number(L, i, Number(def)))
 }
 
 @(private)
@@ -182,8 +182,8 @@ l_spr :: proc "c" (L: ^lua.State) -> c.int {
 @(private)
 l_sprx :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
-	cx := f64(lua.L_checknumber(L, 2))
-	cy := f64(lua.L_checknumber(L, 3))
+	cx := f64(check_number(L, 2))
+	cy := f64(check_number(L, 3))
 	sx := opt_num(L, 5, 1)
 
 	rico.sprx(get_mem(L), arg_int(L, 1), cx, cy, opt_num(L, 4, 0), sx, opt_num(L, 6, sx))
@@ -203,7 +203,7 @@ l_sset :: proc "c" (L: ^lua.State) -> c.int {
 @(private)
 l_sget :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
-	lua.pushinteger(L, lua.Integer(rico.sget(get_mem(L), arg_int(L, 1), arg_int(L,2))))
+	push_integer(L, Integer(rico.sget(get_mem(L), arg_int(L, 1), arg_int(L,2))))
 
 	return 1
 }
@@ -216,7 +216,7 @@ l_sprpal :: proc "c" (L: ^lua.State) -> c.int {
 	n := arg_int(L, 1)
 
 	if n < 0 || n >= rico.MAX_SPRITES {
-		lua.pushinteger(L, 0)
+		push_integer(L, 0)
 		return 1
 	}
 
@@ -224,7 +224,7 @@ l_sprpal :: proc "c" (L: ^lua.State) -> c.int {
 		rico.sprpal(mem, n, u8(arg_int(L, 2) & 15))
 	}
 
-	lua.pushinteger(L, lua.Integer(mem.sprite_pal[n]))
+	push_integer(L, Integer(mem.sprite_pal[n]))
 	return 1
 }
 
@@ -287,7 +287,7 @@ l_mset :: proc "c" (L: ^lua.State) -> c.int {
 l_mget :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 
-	lua.pushinteger(L, lua.Integer(rico.mget(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L,3))))
+	push_integer(L, Integer(rico.mget(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L,3))))
 
 	return 1
 }
@@ -299,8 +299,8 @@ l_mapsize :: proc "c" (L: ^lua.State) -> c.int {
 	layer := arg_int(L, 1)
 
 	if layer < 0 || layer >= rico.MAP_LAYERS {
-		lua.pushinteger(L, 0)
-		lua.pushinteger(L, 0)
+		push_integer(L, 0)
+		push_integer(L, 0)
 
 		return 2
 	}
@@ -309,8 +309,8 @@ l_mapsize :: proc "c" (L: ^lua.State) -> c.int {
 		rico.map_size(mem, layer, arg_int(L, 2), arg_int(L,3))
 	}
 
-	lua.pushinteger(L, lua.Integer(mem.maps[layer].w))
-	lua.pushinteger(L, lua.Integer(mem.maps[layer].h))
+	push_integer(L, Integer(mem.maps[layer].w))
+	push_integer(L, Integer(mem.maps[layer].h))
 
 	return 2
 }
@@ -327,8 +327,8 @@ l_camera :: proc "c" (L: ^lua.State) -> c.int {
 @(private)
 l_mode7 :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
-	x := f64(lua.L_checknumber(L, 2))
-	y := f64(lua.L_checknumber(L, 3))
+	x := f64(check_number(L, 2))
+	y := f64(check_number(L, 3))
 
 	rico.mode7(get_mem(L), arg_int(L, 1), x, y, opt_num(L, 4, 0), opt_num(L, 5, 32), opt_int(L, 6, 64))
 
@@ -339,10 +339,10 @@ l_mode7 :: proc "c" (L: ^lua.State) -> c.int {
 l_mode7line :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 
-	wx := f64(lua.L_checknumber(L, 3))
-	wy := f64(lua.L_checknumber(L, 4))
-	dx := f64(lua.L_checknumber(L, 5))
-	dy := f64(lua.L_checknumber(L, 6))
+	wx := f64(check_number(L, 3))
+	wy := f64(check_number(L, 4))
+	dx := f64(check_number(L, 5))
+	dy := f64(check_number(L, 6))
 
 	rico.mode7_line(get_mem(L), arg_int(L, 1), arg_int(L, 2), wx, wy, dx, dy)
 

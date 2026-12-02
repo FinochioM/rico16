@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RICO-16</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+	canvas { display: block; width: 100%; height: 100%; outline: none; }
+	#msg { position: absolute; top: 45%; width: 100%; text-align: center; color: #888; font: 14px monospace; }
+</style>
+</head>
+<body>
+<div id="msg">loading...</div>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<script>
+	const msg = document.getElementById("msg");
+	const canvas = document.getElementById("canvas");
+
+	var Module = {
+		canvas: canvas,
+
+		// odin's runtime wants a few things emscripten doesn't give it
+		instantiateWasm: (imports, done) => {
+			const bytes = (ptr, len) => Module.HEAPU8.subarray(ptr, ptr + len);
+			imports.odin_env = {
+				sin: Math.sin,
+				cos: Math.cos,
+				pow: Math.pow,
+				write: (fd, ptr, len) => console.log(new TextDecoder().decode(bytes(ptr, len))),
+				rand_bytes: (ptr, len) => crypto.getRandomValues(bytes(ptr, len)),
+			};
+			WebAssembly.instantiateStreaming(fetch("rico16.wasm"), imports).then(r => done(r.instance));
+			return {};
+		},
+
+		onRuntimeInitialized: async () => {
+			const res = await fetch("cart.r16.png");
+			if (!res.ok) {
+				msg.textContent = "no cart.r16.png next to this page";
+				return;
+			}
+
+			const cart = new Uint8Array(await res.arrayBuffer());
+			const ptr = Module._malloc(cart.length);
+			Module.HEAPU8.set(cart, ptr);
+			const ok = Module._web_start(ptr, cart.length);
+			Module._free(ptr);
+
+			msg.textContent = ok ? "" : "can't load cart.r16.png";
+			canvas.focus();
+		},
+	};
+</script>
+<script src="rico16.js"></script>
+</body>
+</html>
