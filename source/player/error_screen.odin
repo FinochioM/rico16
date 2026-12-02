@@ -1,9 +1,9 @@
-package main
+package player
 
 import "core:strings"
 import "rico16:rico"
 
-draw_error_scren :: proc(mem: ^rico.Memory, err: string) {
+draw_error :: proc(mem: ^rico.Memory, err: string, hint: string) {
 	w, h := rico.screen_size(mem)
 
 	rico.pal_reset(mem)
@@ -25,7 +25,7 @@ draw_error_scren :: proc(mem: ^rico.Memory, err: string) {
 		y += rico.LINE_HEIGHT
 	}
 
-	rico.print(mem, "fix the cart and save, it reloads by itself", 4, h - 10, 3)
+	rico.print(mem, hint, 4, h - 10, 3)
 }
 
 wrap :: proc(mem: ^rico.Memory, text: string, width: int) -> []string {

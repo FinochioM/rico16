@@ -14,6 +14,7 @@ HELP := [?]string {
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
 	"save [name]: save the cart as .r16 or .r16.png with label",
+	"export [name]: make a game for this computer and the web",
 	"ls: list carts and folders",
 	"cd [folder]: change folder",
 	"cls: clear the shell/screen",
@@ -58,6 +59,8 @@ run_command :: proc(con: ^Console, line: string) {
 		change_dir(con, arg)
 	case "cls":
 		shell_clear(sh)
+	case "export":
+		export_game(con, arg)
 	case:
 		shell_print(sh, fmt.tprintf("unknown command: %s", args[0]), BAD)
 	}

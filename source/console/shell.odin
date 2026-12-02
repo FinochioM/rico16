@@ -3,6 +3,7 @@ package main
 import "core:strings"
 import "rico16:platform"
 import "rico16:rico"
+import "rico16:player"
 
 TEXT :: 4
 BRIGHT :: 5
@@ -51,7 +52,7 @@ shell_destroy :: proc(sh: ^Shell) {
 shell_print :: proc(sh: ^Shell, text: string, col: u8 = TEXT) {
 	w, _ := rico.screen_size(sh.mem)
 
-	for l in wrap(sh.mem, text, w - 4) {
+	for l in player.wrap(sh.mem, text, w - 4) {
 		append(&sh.lines, Line{strings.clone(l), col})
 	}
 

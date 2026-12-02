@@ -9,6 +9,7 @@ import "rico16:platform"
 import "rico16:rico"
 import "rico16:backend_sdl3"
 import "rico16:editors"
+import "rico16:player"
 
 #assert(len(platform.Pad_Button) == len(rico.Button))
 #assert(size_of(platform.Pad_State) == size_of(rico.Buttons))
@@ -65,6 +66,11 @@ main :: proc() {
 	context.logger = log.create_console_logger()
 
 	pf: platform.Interface = backend
+
+	if png, ok := exported_cart(); ok {
+		play_exported(pf, png)
+		return
+	}
 
 	if !pf.init("RICO-16", 1024, 896) {
 		return
@@ -216,7 +222,7 @@ main :: proc() {
 			if ticked {
 				luabind.draw(&con.game)
 				if con.game.err != "" {
-					draw_error_scren(con.ram, con.game.err)
+					player.draw_error(con.ram, con.game.err, "fix the cart and save, it reloads by itself")
 				}
 			}
 		}
