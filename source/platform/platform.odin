@@ -53,4 +53,6 @@ Interface :: struct #all_or_none {
 	mods: proc() -> Mods,
 	shortcut: proc() -> u8,
 	mouse: proc() -> Mouse,
+	get_clipboard: proc() -> string,
+	set_clipboard: proc(text: string),
 }

@@ -2,16 +2,18 @@ package editors
 
 import "core:slice"
 import "core:strings"
+import "rico16:platform"
 import "rico16:rico"
 
-// placeholder
 CODE_TEXT :: 4
 KEYWORD :: 11
 NUMBER :: 14
 STRING :: 9
 COMMENT :: 3
+SELECTION :: 2
 
 MARGIN :: 3
+MAX_UNDO :: 100
 
 KEYWORDS := [?]string {
 	"and", "break", "do", "else", "elseif", "end", "false", "for",
@@ -19,14 +21,27 @@ KEYWORDS := [?]string {
 	"repeat", "return", "then", "true", "until", "while",
 }
 
+MOVE_KEYS :: platform.Keys{.Left, .Right, .Up, .Down, .Home, .End, .Page_Up, .Page_Down}
+EDIT_KEYS :: platform.Keys{.Enter, .Tab, .Backspace, .Delete}
+
+Snapshot :: struct {
+	text: []u8,
+	cursor: int,
+}
+
 Code_Editor :: struct {
 	text: [dynamic]u8,
 	lines: [dynamic]int,
 	cursor: int,
-	want_x: int,
-	top: int,
-	left: int,
-	changed: bool,
+	anchor: int, 
+	want_x: int, 
+	top: int, 
+	left: int, 
+	changed: bool, 
+	undo: [dynamic]Snapshot,
+	redo: [dynamic]Snapshot,
+	typing: bool, 
+	copied: [dynamic]u8, 
 }
 
 set_code :: proc(ed: ^Editors, code: string) {
@@ -36,17 +51,70 @@ set_code :: proc(ed: ^Editors, code: string) {
 	append(&ce.text, code)
 
 	ce.cursor = 0
+	ce.anchor = -1
 	ce.want_x = 0
 	ce.top = 0
 	ce.left = 0
 	ce.changed = false
+	ce.typing = false
+	clear_snapshots(&ce.undo)
+	clear_snapshots(&ce.redo)
 
 	index_lines(ce)
 }
 
 code_destroy :: proc(ce: ^Code_Editor) {
+	clear_snapshots(&ce.undo)
+	clear_snapshots(&ce.redo)
+	delete(ce.undo)
+	delete(ce.redo)
 	delete(ce.text)
 	delete(ce.lines)
+	delete(ce.copied)
+}
+
+@(private)
+clear_snapshots :: proc(list: ^[dynamic]Snapshot) {
+	for s in list {
+		delete(s.text)
+	}
+	clear(list)
+}
+
+@(private)
+snapshot :: proc(ce: ^Code_Editor) -> Snapshot {
+	return {slice.clone(ce.text[:]), ce.cursor}
+}
+
+@(private)
+push_undo :: proc(ce: ^Code_Editor) {
+	if len(ce.undo) >= MAX_UNDO {
+		delete(ce.undo[0].text)
+		ordered_remove(&ce.undo, 0)
+	}
+
+	append(&ce.undo, snapshot(ce))
+	clear_snapshots(&ce.redo)
+}
+
+@(private)
+restore :: proc(ce: ^Code_Editor, from, to: ^[dynamic]Snapshot) {
+	if len(from) == 0 {
+		return
+	}
+
+	append(to, snapshot(ce))
+
+	s := pop(from)
+	defer delete(s.text)
+
+	clear(&ce.text)
+	append(&ce.text, ..s.text)
+	ce.cursor = min(s.cursor, len(ce.text))
+	ce.anchor = -1
+	ce.typing = false
+	ce.changed = true
+	index_lines(ce)
 }
 
 @(private)
@@ -94,7 +162,6 @@ char_w :: proc(mem: ^rico.Memory, ch: u8) -> int {
 	return mem.font[c].width + 1
 }
 
-// pixel x of pos inside its line
 @(private)
 x_of :: proc(mem: ^rico.Memory, ce: ^Code_Editor, pos: int) -> int {
 	x := 0
@@ -130,7 +197,35 @@ code_rows :: proc(mem: ^rico.Memory) -> int {
 }
 
 @(private)
+selection :: proc(ce: ^Code_Editor) -> (lo, hi: int, ok: bool) {
+	if ce.anchor < 0 || ce.anchor == ce.cursor {
+		return
+	}
+
+	return min(ce.anchor, ce.cursor), max(ce.anchor, ce.cursor), true
+}
+
+@(private)
+delete_selection :: proc(ce: ^Code_Editor) -> bool {
+	lo, hi, ok := selection(ce)
+	if !ok {
+		ce.anchor = -1
+		return false
+	}
+
+	remove_range(&ce.text, lo, hi)
+	ce.cursor = lo
+	ce.anchor = -1
+	ce.changed = true
+	index_lines(ce)
+
+	return true
+}
+
+@(private)
 insert :: proc(ce: ^Code_Editor, s: string) {
+	delete_selection(ce)
+
 	inject_at(&ce.text, ce.cursor, s)
 	ce.cursor += len(s)
 	ce.changed = true
@@ -145,12 +240,78 @@ remove :: proc(ce: ^Code_Editor, pos: int) {
 }
 
 @(private)
-code_update :: proc(ed: ^Editors, input: Input) {
+copy_selection :: proc(ce: ^Code_Editor) -> bool {
+	lo, hi, ok := selection(ce)
+	if !ok {
+		return false
+	}
+
+	clear(&ce.copied)
+	append(&ce.copied, ..ce.text[lo:hi])
+
+	return true
+}
+
+@(private)
+clean_paste :: proc(s: string) -> string {
+	out := make([dynamic]u8, 0, len(s), context.temp_allocator)
+
+	for ch in transmute([]u8)s {
+		if (ch >= ' ' && ch <= '~') || ch == '\n' || ch == '\t' {
+			append(&out, ch)
+		}
+	}
+
+	return string(out[:])
+}
+
+@(private)
+code_update :: proc(ed: ^Editors, input: Input) -> Action {
 	ce := &ed.code
 	mem := ed.mem
 	k := input.keys
 	ctrl := .Ctrl in input.mods
+	shift := .Shift in input.mods
 	rows := code_rows(mem)
+	action := Action.None
+
+	switch input.shortcut {
+	case 'z':
+		if shift {
+			restore(ce, &ce.redo, &ce.undo)
+		} else {
+			restore(ce, &ce.undo, &ce.redo)
+		}
+	case 'y':
+		restore(ce, &ce.redo, &ce.undo)
+	case 'a':
+		ce.anchor = 0
+		ce.cursor = len(ce.text)
+	case 'c':
+		if copy_selection(ce) {
+			action = .Copy
+		}
+	}
+
+	typing := input.typed != "" && k & EDIT_KEYS == {} && input.shortcut == 0
+	edits := input.typed != "" || k & EDIT_KEYS != {} || input.shortcut == 'x' || input.shortcut == 'v'
+
+	if edits && !(typing && ce.typing) {
+		push_undo(ce)
+	}
+	if edits {
+		ce.typing = typing
+	}
+
+	switch input.shortcut {
+	case 'x':
+		if copy_selection(ce) {
+			delete_selection(ce)
+			action = .Copy
+		}
+	case 'v':
+		insert(ce, clean_paste(input.clipboard))
+	}
 
 	for ch in input.typed {
 		if ch >= ' ' && ch <= '~' {
@@ -160,6 +321,8 @@ code_update :: proc(ed: ^Editors, input: Input) {
 	}
 
 	if .Enter in k {
+		delete_selection(ce)
+
 		start := ce.lines[line_of(ce, ce.cursor)]
 		end := start
 		for end < ce.cursor && (ce.text[end] == ' ' || ce.text[end] == '\t') {
@@ -175,13 +338,22 @@ code_update :: proc(ed: ^Editors, input: Input) {
 		insert(ce, "  ")
 	}
 
-	if .Backspace in k && ce.cursor > 0 {
+	if .Backspace in k && !delete_selection(ce) && ce.cursor > 0 {
 		ce.cursor -= 1
 		remove(ce, ce.cursor)
 	}
 
-	if .Delete in k && ce.cursor < len(ce.text) {
+	if .Delete in k && !delete_selection(ce) && ce.cursor < len(ce.text) {
 		remove(ce, ce.cursor)
+	}
+
+	if k & MOVE_KEYS != {} {
+		ce.typing = false
+		if !shift {
+			ce.anchor = -1
+		} else if ce.anchor < 0 {
+			ce.anchor = ce.cursor
+		}
 	}
 
 	if .Left in k && ce.cursor > 0 {
@@ -209,11 +381,11 @@ code_update :: proc(ed: ^Editors, input: Input) {
 	if step != 0 {
 		l := clamp(line_of(ce, ce.cursor) + step, 0, len(ce.lines) - 1)
 		ce.cursor = pos_at_x(mem, ce, l, ce.want_x)
-	} else if k != {} || input.typed != "" {
+	} else if k != {} || input.typed != "" || edits {
 		ce.want_x = x_of(mem, ce, ce.cursor)
 	}
 
-	if k != {} || input.typed != "" {
+	if k != {} || input.typed != "" || input.shortcut != 0 {
 		scroll_to_cursor(mem, ce)
 	}
 
@@ -223,13 +395,19 @@ code_update :: proc(ed: ^Editors, input: Input) {
 	if .Left in m.buttons && m.y >= BAR_H && m.y < h - BAR_H {
 		l := clamp(ce.top + (m.y - BAR_H - 1) / rico.LINE_HEIGHT, 0, len(ce.lines) - 1)
 		ce.cursor = pos_at_x(mem, ce, l, m.x - MARGIN + ce.left)
+		if clicked(ed, .Left) {
+			ce.anchor = ce.cursor
+		}
 		ce.want_x = x_of(mem, ce, ce.cursor)
+		ce.typing = false
 		ed.blink = 0
 	}
 
 	if m.wheel != 0 {
 		ce.top = clamp(ce.top - m.wheel * 3, 0, len(ce.lines) - 1)
 	}
+
+	return action
 }
 
 @(private)
@@ -259,6 +437,7 @@ code_draw :: proc(ed: ^Editors) {
 	ce := &ed.code
 	mem := ed.mem
 	rows := code_rows(mem)
+	lo, hi, selected := selection(ce)
 
 	for i in 0..<rows {
 		l := ce.top + i
@@ -267,7 +446,20 @@ code_draw :: proc(ed: ^Editors) {
 		}
 
 		y := BAR_H + 2 + i * rico.LINE_HEIGHT
-		draw_code_line(mem, string(ce.text[ce.lines[l]:line_end(ce, l)]), MARGIN - ce.left, y)
+		start, end := ce.lines[l], line_end(ce, l)
+
+		if selected && lo <= end && hi > start {
+			a := max(lo, start)
+			b := min(hi, end)
+			x0 := MARGIN - ce.left + x_of(mem, ce, a) - 1
+			x1 := MARGIN - ce.left + x_of(mem, ce, b) - 1
+			if hi > end {
+				x1 += 3
+			}
+			rico.rectfill(mem, x0, y - 1, x1, y + 5, SELECTION)
+		}
+
+		draw_code_line(mem, string(ce.text[start:end]), MARGIN - ce.left, y)
 	}
 
 	cl := line_of(ce, ce.cursor)

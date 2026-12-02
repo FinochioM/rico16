@@ -28,7 +28,7 @@ TAB_NAMES := [Tab]string {
 }
 
 Action :: enum u8 {
-	None, Save, Run,
+	None, Save, Run, Copy,
 }
 
 Input :: struct {
@@ -37,6 +37,7 @@ Input :: struct {
 	mods: platform.Mods,
 	shortcut: u8,
 	mouse: platform.Mouse,
+    clipboard: string,
 }
 
 Editors :: struct {
@@ -59,6 +60,13 @@ Editors :: struct {
 	tool: Tool,
 	layer: int,
 	map_x, map_y: int,
+
+	sfx: int,
+	wave: rico.Wave,
+	fx: rico.Effect,
+	brush: int,
+	pattern: int,
+	music_top: int,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
@@ -94,6 +102,9 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		ed.status_left -= 1
 	}
 
+	ed.mem.sfx = ed.rom.sfx
+	ed.mem.patterns = ed.rom.patterns
+
 	switch input.shortcut {
 	case 's':
 		return .Save
@@ -116,12 +127,15 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 
 	switch ed.tab {
 	case .Code:
-		code_update(ed, input)
+        return code_update(ed, input)
 	case .Sprite:
 		sprite_update(ed, input)
 	case .Map:
 		map_update(ed, input)
-	case .Sfx, .Music:
+	case .Sfx:
+		sfx_update(ed, input)
+	case .Music:
+		music_update(ed, input)
 	}
 
 	return .None
@@ -142,8 +156,10 @@ draw :: proc(ed: ^Editors) {
 		sprite_draw(ed)
 	case .Map:
 		map_draw(ed)
-	case .Sfx, .Music:
-		rico.print(mem, "coming in the next steps", 4, BAR_H + 4, DIM)
+	case .Sfx:
+		sfx_draw(ed)
+	case .Music:
+		music_draw(ed)
 	}
 
 	rico.rectfill(mem, 0, 0, w - 1, BAR_H - 1, BAR)
@@ -178,10 +194,21 @@ status_text :: proc(ed: ^Editors) -> string {
 			return fmt.tprintf("x %d y %d   tile %d   layer %d", cx, cy, ed.sprite, ed.layer)
 		}
 		return fmt.tprintf("tile %d   layer %d   rmb picks, mmb or arrows pan", ed.sprite, ed.layer)
-	case .Sfx, .Music:
+	case .Sfx:
+		if inside(ed, PITCH_AREA) || inside(ed, VOL_AREA) {
+			n := ed.rom.sfx[ed.sfx].notes[note_at(ed)]
+			return fmt.tprintf("note %d   pitch %d   vol %d   %s %s", note_at(ed), n.pitch, n.vol, WAVE_NAMES[n.wave], FX_NAMES[n.fx])
+		}
+		return "lmb draws, rmb silences   space plays"
+	case .Music:
+		return fmt.tprintf("pattern %d   lmb puts sfx %d, rmb clears   space plays", ed.pattern, ed.brush)
 	}
 
 	return "ctrl+s save   ctrl+r run   esc shell"
+}
+
+stop_sound :: proc(ed: ^Editors) {
+	rico.sound_stop(ed.mem)
 }
 
 @(private)

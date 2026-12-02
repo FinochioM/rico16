@@ -126,6 +126,7 @@ main :: proc() {
 			}
 		case .Editor:
 			if .Escape in keys {
+				editors.stop_sound(&con.ed)
 				con.state = .Shell
 			} else {
 				input := editors.Input {
@@ -134,6 +135,10 @@ main :: proc() {
 					mods = pf.mods(),
 					shortcut = pf.shortcut(),
 					mouse = pf.mouse(),
+				}
+
+				if input.shortcut == 'v' {
+					input.clipboard = pf.get_clipboard()
 				}
 
 				action := editors.update(&con.ed, input)
@@ -145,7 +150,10 @@ main :: proc() {
 					save_rom(con, "")
 					status_from_shell(con)
 				case .Run:
+					editors.stop_sound(&con.ed)
 					run_game(con)
+				case .Copy:
+					pf.set_clipboard(string(con.ed.code.copied[:]))
 				}
 			}
 		}
@@ -184,6 +192,8 @@ main :: proc() {
 			if need := AUDIO_AHEAD - pf.audio_queued(); need > 0 {
 				if con.state == .Running {
 					rico.mix(con.ram, audio[:need])
+				} else if con.state == .Editor {
+					rico.mix(con.ed.mem, audio[:need])
 				} else {
 					slice.zero(audio[:need])
 				}

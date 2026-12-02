@@ -20,6 +20,8 @@ INTERFACE :: platform.Interface {
 	mods = mods,
 	shortcut = shortcut,
 	mouse = mouse,
+	get_clipboard = get_clipboard,
+	set_clipboard = set_clipboard,
 }
 
 window: ^sdl.Window
@@ -334,4 +336,18 @@ shortcut_of :: proc(sc: sdl.Scancode) -> u8 {
 	}
 
 	return 0
+}
+
+get_clipboard :: proc() -> string {
+	text := sdl.GetClipboardText()
+	if text == nil {
+		return ""
+	}
+	defer sdl.free(text)
+
+	return strings.clone(string(cstring(text)), context.temp_allocator)
+}
+
+set_clipboard :: proc(text: string) {
+	sdl.SetClipboardText(strings.clone_to_cstring(text, context.temp_allocator))
 }
