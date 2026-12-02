@@ -258,18 +258,20 @@ text_input :: proc() -> string {
 
 key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 	#partial switch sc {
-		case .TAB:
-			return .Tab, true
-		case .ESCAPE:
-			return .Escape, true
-		case .RETURN, .KP_ENTER:
-			return .Enter, true
-		case .BACKSPACE:
-			return .Backspace, true
-		case .UP:
-			return .Up, true
-		case .DOWN:
-			return .Down, true
+		case .LEFT:
+			return .Left, true
+		case .RIGHT:
+			return .Right, true
+		case .HOME:
+			return .Home, true
+		case .END:
+			return .End, true
+		case .PAGEUP:
+			return .Page_Up, true
+		case .PAGEDOWN:
+			return .Page_Down, true
+		case .DELETE:
+			return .Delete, true
 	}
 
 	return {}, false

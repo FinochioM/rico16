@@ -50,13 +50,22 @@ Editors :: struct {
 	status_left: int,
 	mouse: platform.Mouse,
 	prev_buttons: platform.Mouse_Buttons,
+	prev_x, prev_y: int,
 	blink: int,
+
+	sprite: int,
+	page: int,
+	color: u8,
+	tool: Tool,
+	layer: int,
+	map_x, map_y: int,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 	ed.mem = new(rico.Memory)
 	rico.init(ed.mem, .Standard)
 	ed.rom = rom
+    ed.color = 5
 
 	set_code(ed, "")
 }
@@ -76,7 +85,10 @@ set_status :: proc(ed: ^Editors, text: string, col: u8 = TEXT) {
 
 update :: proc(ed: ^Editors, input: Input) -> Action {
 	ed.mouse = input.mouse
-	defer ed.prev_buttons = input.mouse.buttons
+	defer {
+		ed.prev_buttons = input.mouse.buttons
+		ed.prev_x, ed.prev_y = input.mouse.x, input.mouse.y
+	}
 
 	if ed.status_left > 0 {
 		ed.status_left -= 1
@@ -105,7 +117,11 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 	switch ed.tab {
 	case .Code:
 		code_update(ed, input)
-	case .Sprite, .Map, .Sfx, .Music:
+	case .Sprite:
+		sprite_update(ed, input)
+	case .Map:
+		map_update(ed, input)
+	case .Sfx, .Music:
 	}
 
 	return .None
@@ -115,12 +131,18 @@ draw :: proc(ed: ^Editors) {
 	mem := ed.mem
 	w, h := rico.screen_size(mem)
 
+	mem.palettes = ed.rom.palettes
+
 	rico.cls(mem, BG)
 
 	switch ed.tab {
 	case .Code:
 		code_draw(ed)
-	case .Sprite, .Map, .Sfx, .Music:
+	case .Sprite:
+		sprite_draw(ed)
+	case .Map:
+		map_draw(ed)
+	case .Sfx, .Music:
 		rico.print(mem, "coming in the next steps", 4, BAR_H + 4, DIM)
 	}
 
@@ -149,7 +171,14 @@ status_text :: proc(ed: ^Editors) -> string {
 	case .Code:
 		l := line_of(&ed.code, ed.code.cursor)
 		return fmt.tprintf("line %d/%d   %d tokens", l + 1, len(ed.code.lines), ed.tokens)
-	case .Sprite, .Map, .Sfx, .Music:
+	case .Sprite:
+		return fmt.tprintf("sprite %d   colour %d   rmb picks a colour", ed.sprite, ed.color)
+	case .Map:
+		if cx, cy, ok := map_cell(ed); ok {
+			return fmt.tprintf("x %d y %d   tile %d   layer %d", cx, cy, ed.sprite, ed.layer)
+		}
+		return fmt.tprintf("tile %d   layer %d   rmb picks, mmb or arrows pan", ed.sprite, ed.layer)
+	case .Sfx, .Music:
 	}
 
 	return "ctrl+s save   ctrl+r run   esc shell"
