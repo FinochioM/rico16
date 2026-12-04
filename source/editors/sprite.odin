@@ -4,7 +4,7 @@ import "core:fmt"
 import "rico16:rico"
 
 Tool :: enum u8 {
-	Pen, Fill,
+	Pen, Fill, Eraser,
 }
 
 ZOOM :: 8
@@ -13,6 +13,7 @@ SWATCH :: 12
 CANVAS :: Rect{8, 12, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
 PEN :: Rect{144, 12, 11, 9}
 FILL :: Rect{156, 12, 11, 9}
+ERASER :: Rect{168, 12, 11, 9}
 SWATCHES :: Rect{144, 26, 4 * SWATCH, 4 * SWATCH}
 PAL_DOWN :: Rect{144, 78, 11, 9}
 PAL_UP :: Rect{181, 78, 11, 9}
@@ -60,6 +61,8 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 				if clicked(ed, .Left) {
 					flood_fill(s, x, y, ed.color)
 				}
+			case .Eraser:
+				s[i] = 0
 			}
 		}
 	}
@@ -81,6 +84,10 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	}
 	if pressed_on(ed, FILL) {
 		ed.tool = .Fill
+	}
+
+	if pressed_on(ed, ERASER) {
+		ed.tool = .Eraser
 	}
 
 	sheet_update(ed)
@@ -152,6 +159,7 @@ sprite_draw :: proc(ed: ^Editors) {
 
 	button(ed, PEN, "pen", ed.tool == .Pen, .Icons, int(Icon.Pen))
 	button(ed, FILL, "fill", ed.tool == .Fill, .Icons, int(Icon.Fill))
+	button(ed, ERASER, "era", ed.tool == .Eraser, .Icons, int(Icon.Eraser))
 
 	draw_sprite(ed, n, PREVIEW_X, PREVIEW_Y, 1, screen)
 	draw_sprite(ed, n, PREVIEW_X + 20, PREVIEW_Y, 2, screen)

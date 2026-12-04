@@ -23,7 +23,7 @@ GRID := [Part][2]int {
 	.Statusbar = {1, 1},
 	.Tabs = {5, 2},
 	.Button = {1, 3},
-	.Icons = {9, 2},
+	.Icons = {10, 2},
 	.Waves = {8, 2},
 	.Fx = {8, 2},
 	.Panel = {1, 1},
@@ -39,7 +39,7 @@ GRID := [Part][2]int {
 }
 
 Icon :: enum u8 {
-	Minus, Plus, Play, Stop, Pen, Fill, Loop_Start, Loop_End, Stop_Here,
+	Minus, Plus, Play, Stop, Pen, Fill, Loop_Start, Loop_End, Stop_Here, Eraser,
 }
 
 Pointer :: enum u8 {
