@@ -35,6 +35,8 @@ TAB_KEYS := [Tab]platform.Key {
 	.Music = .F5,
 }
 
+TABS_OFF :: bit_set[Tab]{.Sfx, .Music}
+
 Action :: enum u8 {
 	None, Save, Run, Copy,
 }
@@ -125,7 +127,9 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 	case 'r':
 		return .Run
 	case '1'..='5':
-		ed.tab = Tab(input.shortcut - '1')
+		if t := Tab(input.shortcut - '1'); t not_in TABS_OFF {
+			ed.tab = t
+		}
 		return .None
 	}
 
@@ -135,6 +139,9 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 
 	if clicked(ed, .Left) && ed.mouse.y < BAR_H {
 		for t in Tab {
+			if t in TABS_OFF {
+				continue
+			}
 			x0, x1 := tab_span(ed, t)
 			if ed.mouse.x >= x0 && ed.mouse.x <= x1 {
 				ed.tab = t
@@ -196,6 +203,9 @@ draw :: proc(ed: ^Editors) {
 	}
 
 	for t in Tab {
+		if t in TABS_OFF {
+			continue
+		}
 		x0, x1 := tab_span(ed, t)
 		r := Rect{x0, 0, x1 - x0 + 1, BAR_H}
 
@@ -285,7 +295,7 @@ clicked :: proc(ed: ^Editors, b: platform.Mouse_Button) -> bool {
 
 tab_key :: proc(ed: ^Editors, keys: platform.Keys) -> bool {
 	for t in Tab {
-		if TAB_KEYS[t] in keys {
+		if t not_in TABS_OFF && TAB_KEYS[t] in keys {
 			ed.tab = t
 			return true
 		}

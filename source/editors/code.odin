@@ -335,7 +335,7 @@ code_update :: proc(ed: ^Editors, input: Input) -> Action {
 	}
 
 	if .Tab in k {
-		insert(ce, "  ")
+		insert(ce, "\t")
 	}
 
 	if .Backspace in k && !delete_selection(ce) && ce.cursor > 0 {

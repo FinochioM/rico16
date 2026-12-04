@@ -132,20 +132,7 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 }
 
 new_cart :: proc(con: ^Console) {
-	luabind.unload(&con.game)
-	watch_stop(&con.watch)
-
-	cart.clear(con.rom)
-	con.rom.mode = .Standard
-
-	delete(con.code)
-	con.code = ""
-	delete(con.path)
-	con.path = ""
-
-	editors.set_code(&con.ed, "")
-	con.ed.tokens = 0
-
+	hello_cart(con)
 	shell_print(&con.shell, "new cart, esc to edit it", GOOD)
 }
 

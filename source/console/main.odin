@@ -93,6 +93,8 @@ main :: proc() {
 
 	if len(os.args) > 1 && load_rom(con, os.args[1]) {
 		run_game(con)
+	} else {
+		hello_cart(con)
 	}
 
 	pixels := make([]u32, rico.SCREEN_MAX_W * rico.SCREEN_MAX_H)
