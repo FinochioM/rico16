@@ -1,0 +1,12 @@
+rico16 cart 1
+mode 0
+__lua__
+w,h,s=20,15,8
+function _init()
+end
+
+function _update()
+end
+
+function _draw()
+end

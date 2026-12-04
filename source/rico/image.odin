@@ -64,3 +64,17 @@ blit :: proc(mem: ^Memory, img: Image, x, y, sx, sy, sw, sh: int) {
 draw_image :: proc(mem: ^Memory, img: Image, x, y: int) {
 	blit(mem, img, x, y, 0, 0, img.w, img.h)
 }
+
+draw_image_scaled :: proc(mem: ^Memory, img: Image, x, y, scale: int) {
+	for j in 0..< img.h {
+		for i in 0..< img.w {
+			c := img.px[j * img.w + i]
+			if c == NO_COLOR {
+				continue
+			}
+
+			px, py := x + i * scale, y + j * scale
+			rectfill(mem, px, py, px + scale - 1, py + scale - 1, c)
+		}
+	}
+}

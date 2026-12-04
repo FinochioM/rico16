@@ -4,6 +4,7 @@ import "core:log"
 import "core:os"
 import "core:slice"
 import "core:strings"
+import "core:fmt"
 import "rico16:luabind"
 import "rico16:platform"
 import "rico16:rico"
@@ -14,6 +15,9 @@ import "rico16:player"
 #assert(len(platform.Pad_Button) == len(rico.Button))
 #assert(size_of(platform.Pad_State) == size_of(rico.Buttons))
 #assert(platform.MAX_PADS == rico.MAX_PLAYERS)
+
+VERSION :: "0.2.0"
+TITLE :: "RICO-16 v" + VERSION
 
 RICO_BACKEND :: #config(RICO_BACKEND, "sdl3")
 AUDIO_AHEAD :: rico.SAMPLE_RATE * 4 / 60
@@ -67,6 +71,11 @@ console_destroy :: proc(con: ^Console) {
 main :: proc() {
 	context.logger = log.create_console_logger()
 
+	if len(os.args) > 1 && os.args[1] == "--version" {
+		fmt.println("rico16", VERSION)
+		return
+	}
+
 	pf: platform.Interface = backend
 
 	if png, ok := exported_cart(); ok {
@@ -74,7 +83,7 @@ main :: proc() {
 		return
 	}
 
-	if !pf.init("RICO-16", 1024, 896) {
+	if !pf.init(TITLE, 1024, 896) {
 		return
 	}
 	defer pf.shutdown()
@@ -189,7 +198,7 @@ main :: proc() {
 			}
 
 			loaded := editors.skin_step(&con.ed)
-			if con.state == .Boot && boot_tick(&con.boot, loaded) {
+			if con.state == .Boot && boot_tick(&con.boot, loaded, con.shell.logo) {
 				con.state = .Shell
 			}
 
@@ -216,7 +225,7 @@ main :: proc() {
 
 		switch con.state {
 		case .Boot:
-			boot_draw(&con.boot, screen)
+			boot_draw(&con.boot, screen, con.shell.logo)
 		case .Shell:
 			shell_draw(&con.shell, &con.ed)
 		case .Editor:

@@ -5,17 +5,25 @@ import "rico16:platform"
 import "rico16:rico"
 import "rico16:player"
 import "rico16:editors"
+import "rico16:luabind"
+import "rico16:cart"
+import "core:fmt"
 
 TEXT :: 4
 BRIGHT :: 5
 GOOD :: 9
 BAD :: 12
 PROMPT :: 15
+KEY :: GOOD
 MAX_LINES :: 100
+BANNER_SCALE :: 2
 
 Line :: struct {
 	text: string,
 	col: u8,
+	x: int,
+	key: string,
+	key_x: int,
 }
 
 Shell :: struct {
@@ -25,19 +33,62 @@ Shell :: struct {
 	history: [dynamic]string,
 	hist_pos: int,
 	blink: int,
+	logo: rico.Image,
+	banner: int,
 }
 
 shell_init :: proc(sh: ^Shell) {
 	sh.mem = new(rico.Memory)
 	rico.init(sh.mem, .Standard)
 
-	shell_print(sh, "RICO-16", BRIGHT)
-	shell_print(sh, "type help")
+	sh.logo, _ = rico.load_image(sh.mem, boot_file("logo.png"))
+	shell_banner(sh)
+}
+
+shell_banner :: proc(sh: ^Shell) {
+	sh.banner = len(sh.lines)
+
+	x, rows := 0, 0
+	if sh.logo.w > 0 {
+		x = sh.logo.w * BANNER_SCALE + 6
+		rows = (sh.logo.h * BANNER_SCALE + rico.LINE_HEIGHT - 1) / rico.LINE_HEIGHT
+	}
+
+	info := [?][2]string {
+		{"screen", "256x224 320x180 512x448"},
+		{"palettes", "16 x 16 colours"},
+		{"sprites", fmt.tprintf("%d of %dx%d", rico.MAX_SPRITES, rico.SPRITE_SIZE, rico.SPRITE_SIZE)},
+		{"maps", fmt.tprintf("%d layers, mode 7", rico.MAP_LAYERS)},
+		{"sound", fmt.tprintf("%d channels", rico.CHANNELS)},
+		{"lua", "5.4"},
+		{"tokens", fmt.tprintf("%d", luabind.MAX_TOKENS)},
+		{"cart", fmt.tprintf("%d KB", cart.CAPACITY / 1024)},
+	}
+
+	tab := 0
+	for kv in info {
+		tab = max(tab, rico.text_width(sh.mem, kv[0]))
+	}
+	tab += 6
+
+	shell_print(sh, TITLE, BRIGHT, x)
+
+	for kv in info {
+		shell_print(sh, kv[1], TEXT, x + tab)
+		l := &sh.lines[len(sh.lines) - 1]
+		l.key = kv[0]
+		l.key_x = x
+	}
+
+	for len(sh.lines) - sh.banner <= rows {
+		shell_print(sh, "")
+	}
 }
 
 shell_destroy :: proc(sh: ^Shell) {
 	shell_clear(sh)
 	delete(sh.lines)
+	rico.image_delete(sh.logo)
 
 	for h in sh.history {
 		delete(h)
@@ -49,16 +100,21 @@ shell_destroy :: proc(sh: ^Shell) {
 	free(sh.mem)
 }
 
-shell_print :: proc(sh: ^Shell, text: string, col: u8 = TEXT) {
+shell_print :: proc(sh: ^Shell, text: string, col: u8 = TEXT, x := 0) {
 	w, _ := rico.screen_size(sh.mem)
 
-	for l in player.wrap(sh.mem, text, w - 4) {
-		append(&sh.lines, Line{strings.clone(l), col})
+	if text == "" {
+		append(&sh.lines, Line{col = col})
+	}
+
+	for l in player.wrap(sh.mem, text, w - 4 - x) {
+		append(&sh.lines, Line{text = strings.clone(l), col = col, x = x})
 	}
 
 	for len(sh.lines) > MAX_LINES {
 		delete(sh.lines[0].text)
 		ordered_remove(&sh.lines, 0)
+		sh.banner = max(sh.banner - 1, -1)
 	}
 }
 
@@ -68,6 +124,7 @@ shell_clear :: proc(sh: ^Shell) {
 	}
 
 	clear(&sh.lines)
+	sh.banner = -1
 }
 
 shell_input :: proc(sh: ^Shell, typed: string, keys: platform.Keys) -> (line: string, ok: bool) {
@@ -124,8 +181,15 @@ shell_draw :: proc(sh: ^Shell, ed: ^editors.Editors) {
 	start := max(len(sh.lines) - rows, 0)
 	y := 2
 
+	if sh.banner >= 0 && sh.logo.w > 0 {
+		rico.draw_image_scaled(mem, sh.logo, 2, y + (sh.banner - start) * rico.LINE_HEIGHT, BANNER_SCALE)
+	}
+
 	for l in sh.lines[start:] {
-		rico.print(mem, l.text, 2, y, l.col)
+		if l.key != "" {
+			rico.print(mem, l.key, 2 + l.key_x, y, KEY)
+		}
+		rico.print(mem, l.text, 2 + l.x, y, l.col)
 		y += rico.LINE_HEIGHT
 	}
 
