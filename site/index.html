@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RICO-16, the spiritual successor to PICO-8</title>
+<meta name="description" content="RICO-16 is a fantasy console, the spiritual successor to PICO-8. Make small games in Lua with SNES-era limits.">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<div class="hero">
+  <img class="logo" src="logo.png" alt="RICO-16 logo">
+  <h1>RICO-16</h1>
+  <p>the spiritual successor to PICO-8</p>
+  <p class="muted">a fantasy console where you make small games in Lua</p>
+  <div class="buttons">
+    <a class="btn" href="https://efematt.itch.io/rico16">Download v0.1</a>
+    <a class="btn alt" href="/learn">Learn</a>
+    <a class="btn alt" href="/cheatsheet">Cheatsheet</a>
+  </div>
+  <p class="muted">Linux and Windows, free</p>
+</div>
+
+<img class="shot" src="shot.png" alt="" onerror="this.remove()">
+
+<h2>What is it</h2>
+<p>It's like the SNES was for the NES: PICO-8's idea, one generation later. You get a code editor, a sprite editor and a map editor in one window, you write the game in Lua and save it as one cart file (or a png with a label). When it's done you export it as a game for Linux, Windows or the web.</p>
+
+<div class="grid">
+  <div class="card"><h3>screen</h3>256x224, also 320x180 and 512x448</div>
+  <div class="card"><h3>colours</h3>16 palettes of 16 colours, one per sprite</div>
+  <div class="card"><h3>sprites</h3>512 of 16x16, rotate and scale</div>
+  <div class="card"><h3>maps</h3>4 layers with scroll and Mode 7</div>
+  <div class="card"><h3>sound</h3>8 channel synth, 8 waveforms</div>
+  <div class="card"><h3>pad</h3>d-pad, A B X Y, L R, start, up to 4 players</div>
+  <div class="card"><h3>code</h3>Lua 5.4, 16,384 tokens</div>
+  <div class="card"><h3>carts</h3>64 KB, text or png</div>
+</div>
+
+<h2>Hello rico</h2>
+<p>This is the cart it starts with:</p>
+<pre>function _init()
+  x = 120
+  y = 100
+end
+
+function _update()
+  if btn(0) then x = x - 1 end
+  if btn(1) then x = x + 1 end
+end
+
+function _draw()
+  cls(4)
+  print("hello rico", 106, 80, 1)
+  spr(0, x, y)
+end</pre>
+<p>Everything you can call is on the <a href="/learn">learn page</a>, or on one page in the <a href="/cheatsheet">cheatsheet</a>.</p>
+
+<h2>Status</h2>
+<p>v0.1 is out. The sfx and music editors are hidden for now (sound from code works), they're next. Other languages are W.I.P. Happy to hear your thoughts, open an issue on <a href="https://github.com/FinochioM/rico16">GitHub</a> or leave a comment on <a href="https://efematt.itch.io/rico16">itch</a>.</p>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; MIT &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>

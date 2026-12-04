@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn - RICO-16</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<h1>RICO-16</h1>
+<p class="muted">v0.1 &middot; this page is for v0.1, things will change</p>
+
+<ul class="toc">
+  <li><a href="#welcome">Welcome</a></li>
+  <li><a href="#start">Getting started</a></li>
+  <li><a href="#spec">Specification</a></li>
+  <li><a href="#commands">Shell commands</a></li>
+  <li><a href="#api">API functions</a></li>
+  <li><a href="#buttons">Button IDs</a></li>
+  <li><a href="#hotkeys">Hotkeys</a></li>
+  <li><a href="#editors">Editors</a></li>
+  <li><a href="#color">How colour works</a></li>
+  <li><a href="#sound">Sound</a></li>
+  <li><a href="#tokens">Tokens</a></li>
+  <li><a href="#carts">Cart files</a></li>
+  <li><a href="#startup">Startup options</a></li>
+  <li><a href="#license">License</a></li>
+</ul>
+
+<h2 id="welcome">Welcome</h2>
+<p>RICO-16 is a fantasy console, the spiritual successor to PICO-8. Think of it like the SNES was for the NES: same idea, one generation later.</p>
+<p>You write your games (carts) in Lua 5.4 and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows or the web.</p>
+<p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7, an 8 channel synth and 16,384 tokens of code.</p>
+
+<h2 id="start">Getting started</h2>
+<p>Download it from <a href="https://efematt.itch.io/rico16">itch.io</a> (Linux and Windows), unzip and run <code>rico16</code> (or <code>rico16.exe</code>). On Linux, <code>bash install_linux.sh</code> adds it to your app menu.</p>
+<p>It boots into the shell with a small hello cart already loaded. Try this:</p>
+<pre>run          <span class="muted">-- run the hello cart, arrows move the sprite</span>
+<kbd>esc</kbd>          <span class="muted">-- back to the shell</span>
+<kbd>esc</kbd>          <span class="muted">-- open the editors, the code is there</span>
+<kbd>ctrl+r</kbd>       <span class="muted">-- run it again from the editor</span>
+save mygame  <span class="muted">-- saves mygame.r16</span></pre>
+<p>This is the hello cart:</p>
+<pre>function _init()
+  x = 120
+  y = 100
+end
+
+function _update()
+  if btn(0) then x = x - 1 end
+  if btn(1) then x = x + 1 end
+end
+
+function _draw()
+  cls(4)
+  print("hello rico", 106, 80, 1)
+  spr(0, x, y)
+end</pre>
+<p>A cart can have three functions, all optional:</p>
+<table class="api">
+<tr><td><code class="fn">_init()</code></td><td>Called once when the cart starts.</td></tr>
+<tr><td><code class="fn">_update()</code></td><td>Called 60 times a second. Read buttons and move things here.</td></tr>
+<tr><td><code class="fn">_draw()</code></td><td>Called after <code>_update</code>, draw everything here.</td></tr>
+</table>
+<p>You don't have to use the built-in code editor. Load a <code>.lua</code> or <code>.r16</code> file, edit it in your own editor and save: RICO-16 notices and reloads it (and restarts it if it was running).</p>
+
+<h2 id="spec">Specification</h2>
+<table class="spec">
+<tr><td>DISPLAY</td><td>256x224 pixels. Also 320x180 (wide) and 512x448 (hires), see <a href="#carts">cart files</a>.</td></tr>
+<tr><td>COLOURS</td><td>16 palettes of 16 colours, any 24-bit RGB. Every sprite picks its own palette.</td></tr>
+<tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale. The sheet is 256x512 pixels.</td></tr>
+<tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
+<tr><td>SOUND</td><td>8 channel synth, 8 waveforms, 8 effects. 64 sfx of 32 notes, 64 music patterns. No samples.</td></tr>
+<tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start. Keyboard is player 1, gamepads work too.</td></tr>
+<tr><td>CODE</td><td>Lua 5.4, 16,384 tokens.</td></tr>
+<tr><td>CART</td><td>64 KB compressed, saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
+<tr><td>SPEED</td><td>60 fps.</td></tr>
+<tr><td>EXPORT</td><td>Linux, Windows and web.</td></tr>
+</table>
+
+<h2 id="commands">Shell commands</h2>
+<p>Type these in the shell. <kbd>up</kbd> / <kbd>down</kbd> go through the history.</p>
+<table>
+<tr><th>Command</th><th>What it does</th><th>Usage</th></tr>
+<tr><td><code>help</code></td><td>List the commands.</td><td><code>help</code></td></tr>
+<tr><td><code>new</code></td><td>Start a new cart (the hello cart).</td><td><code>new</code></td></tr>
+<tr><td><code>load</code></td><td>Load a cart. You can leave out the extension, it tries <code>.r16</code>, <code>.r16.png</code> and <code>.lua</code>.</td><td><code>load &lt;cart&gt;</code></td></tr>
+<tr><td><code>run</code></td><td>Run the loaded cart from the start (Hotkey: <kbd>ctrl+r</kbd> in the editors).</td><td><code>run</code></td></tr>
+<tr><td><code>resume</code></td><td>Go back to the running cart where you left it.</td><td><code>resume</code></td></tr>
+<tr><td><code>save</code></td><td>Save the cart. No name saves over the current file. End the name in <code>.png</code> to save a png cart with a label (Hotkey: <kbd>ctrl+s</kbd> in the editors).</td><td><code>save [name]</code><br><code>save [name.r16.png]</code></td></tr>
+<tr><td><code>export</code></td><td>Make a standalone game in <code>&lt;name&gt;_export/</code> for the computer you're on, plus a web version if the web player is next to rico16.</td><td><code>export [name]</code></td></tr>
+<tr><td><code>ls</code></td><td>List carts and folders here.</td><td><code>ls</code></td></tr>
+<tr><td><code>cd</code></td><td>Change folder. No folder prints where you are.</td><td><code>cd [folder]</code><br><code>cd ..</code></td></tr>
+<tr><td><code>cls</code></td><td>Clear the shell.</td><td><code>cls</code></td></tr>
+</table>
+
+<h2 id="api">API functions</h2>
+<p>Arguments in <code>[brackets]</code> are optional, the value after <code>=</code> is what you get if you leave it out. Colours are 0-15. Coordinates are in pixels and floats get rounded down.</p>
+
+<h3>Graphics</h3>
+<table class="api">
+<tr><td><code class="fn">cls([col=0])</code></td><td>Clear the screen with a colour.</td></tr>
+<tr><td><code class="fn">pset(x, y, [col=7])</code></td><td>Draw one pixel.</td></tr>
+<tr><td><code class="fn">pget(x, y) -&gt; v</code></td><td>Read a pixel from the screen. Returns <code>palette * 16 + colour</code>. Ignores the camera.</td></tr>
+<tr><td><code class="fn">line(x0, y0, x1, y1, [col=7])</code></td><td>Draw a line.</td></tr>
+<tr><td><code class="fn">rect(x0, y0, x1, y1, [col=7])</code></td><td>Draw a rectangle outline. Both corners are included.</td></tr>
+<tr><td><code class="fn">rectfill(x0, y0, x1, y1, [col=7])</code></td><td>Draw a filled rectangle.</td></tr>
+<tr><td><code class="fn">circ(x, y, r, [col=7])</code></td><td>Draw a circle outline.</td></tr>
+<tr><td><code class="fn">circfill(x, y, r, [col=7])</code></td><td>Draw a filled circle.</td></tr>
+<tr><td><code class="fn">print(text, [x=0], [y=0], [col=7]) -&gt; x</code></td><td>Draw text. <code>\n</code> starts a new line (7 px down). Returns the x where the text ended, handy to keep printing after it. Numbers work too.</td></tr>
+<tr><td><code class="fn">camera([x=0], [y=0])</code></td><td>Move the camera: everything after it is drawn shifted by <code>-x, -y</code>. Works for shapes, text, sprites and <code>map</code>, not for <code>mode7</code>.</td></tr>
+</table>
+
+<h3>Sprites</h3>
+<table class="api">
+<tr><td><code class="fn">spr(n, x, y, [flip_x=false], [flip_y=false])</code></td><td>Draw sprite <code>n</code> (0-511) with its top left corner at <code>x, y</code>.</td></tr>
+<tr><td><code class="fn">sprx(n, cx, cy, [angle=0], [sx=1], [sy=sx])</code></td><td>Draw sprite <code>n</code> centred on <code>cx, cy</code>, rotated and scaled. <code>angle</code> is in turns: 0.25 is a quarter turn, 1 is a full turn. A negative scale flips it.</td></tr>
+<tr><td><code class="fn">sset(x, y, [col=7])</code></td><td>Set a pixel on the sprite sheet (256x512). Sprite <code>n</code> is at <code>(n % 16) * 16, (n // 16) * 16</code>.</td></tr>
+<tr><td><code class="fn">sget(x, y) -&gt; col</code></td><td>Read a pixel from the sprite sheet.</td></tr>
+<tr><td><code class="fn">sprpal(n, [p]) -&gt; p</code></td><td>Get the palette sprite <code>n</code> uses, or set it to <code>p</code> (0-15). See <a href="#color">colour</a>.</td></tr>
+</table>
+
+<h3>Palettes</h3>
+<table class="api">
+<tr><td><code class="fn">pal(c0, c1)</code></td><td>Draw colour <code>c0</code> as <code>c1</code> from now on (for shapes, text, sprites and maps).</td></tr>
+<tr><td><code class="fn">pal()</code></td><td>Reset all <code>pal</code> swaps and transparency.</td></tr>
+<tr><td><code class="fn">palt(col, transparent)</code></td><td>Make a colour transparent (or not) when drawing sprites and maps. Colour 0 is transparent by default.</td></tr>
+<tr><td><code class="fn">palt()</code></td><td>Reset transparency: only colour 0.</td></tr>
+<tr><td><code class="fn">palset(p, col, rgb)</code></td><td>Change colour <code>col</code> of palette <code>p</code> to an RGB value, like <code>palset(1, 5, 0xff8800)</code>. It changes the colour everywhere on screen right away.</td></tr>
+</table>
+
+<h3>Map</h3>
+<table class="api">
+<tr><td><code class="fn">map(layer, [x=0], [y=0])</code></td><td>Draw a whole map layer (0-3) with its top left at <code>x, y</code>. The layer repeats, so it always fills the screen. Tile 0 is empty.</td></tr>
+<tr><td><code class="fn">mget(layer, cx, cy) -&gt; n</code></td><td>Get the sprite number at a tile. Outside the layer it's 0.</td></tr>
+<tr><td><code class="fn">mset(layer, cx, cy, n)</code></td><td>Put sprite <code>n</code> at a tile.</td></tr>
+<tr><td><code class="fn">mapsize(layer, [w], [h]) -&gt; w, h</code></td><td>Get the size of a layer in tiles, or set it (1-128). Default 128x128.</td></tr>
+<tr><td><code class="fn">mode7(layer, x, y, [angle=0], [height=32], [horizon=64])</code></td><td>Draw a layer as a Mode 7 floor below screen row <code>horizon</code>. <code>x, y</code> is the camera on the map in pixels, <code>angle</code> in turns, <code>height</code> is how high the camera is.</td></tr>
+<tr><td><code class="fn">mode7line(layer, y, wx, wy, dx, dy)</code></td><td>Draw one screen row <code>y</code> of a layer: starts at map pixel <code>wx, wy</code> and moves <code>dx, dy</code> per screen pixel. For your own effects (waves, wobble, custom perspective).</td></tr>
+</table>
+
+<h3>Input</h3>
+<table class="api">
+<tr><td><code class="fn">btn(b, [player=0]) -&gt; bool</code></td><td>Is button <code>b</code> held down? See <a href="#buttons">button IDs</a>. Players are 0-3.</td></tr>
+<tr><td><code class="fn">btnp(b, [player=0]) -&gt; bool</code></td><td>Was it just pressed? If you keep holding it, it's true again after 15 frames and then every 4 frames.</td></tr>
+</table>
+
+<h3>Sound</h3>
+<table class="api">
+<tr><td><code class="fn">sfx(n, [channel=-1])</code></td><td>Play sfx <code>n</code> (0-63). Without a channel it picks a free one of 4-7.</td></tr>
+<tr><td><code class="fn">sfx(-1, [channel=-1])</code></td><td>Stop a channel, or all the sfx channels (4-7).</td></tr>
+<tr><td><code class="fn">music([p=-1])</code></td><td>Play music from pattern <code>p</code> (0-63). <code>music()</code> or <code>music(-1)</code> stops it.</td></tr>
+<tr><td><code class="fn">sfxset(n, i, pitch, [wave=0], [vol=5], [fx=0])</code></td><td>Set note <code>i</code> (0-31) of sfx <code>n</code>. <code>pitch</code> 0-95 (48 is C4, 57 is A4 = 440 Hz), <code>vol</code> 0-7, wave and fx below.</td></tr>
+<tr><td><code class="fn">sfxspeed(n, speed, [loop_start=0], [loop_end=0])</code></td><td>Set how long each note of sfx <code>n</code> lasts (1-255, 16 is the default, about 0.13 s). If <code>loop_end &gt; loop_start</code> those notes loop.</td></tr>
+<tr><td><code class="fn">pattern(p, flags, s0, [s1=-1], [s2=-1], [s3=-1])</code></td><td>Set music pattern <code>p</code>: the sfx for channels 0-3 (-1 is silent). <code>flags</code>: 1 = loop start, 2 = loop back from here, 4 = stop after this one. Add them up.</td></tr>
+</table>
+
+<h3>Lua</h3>
+<p>You get Lua 5.4 with <code>table</code>, <code>string</code>, <code>math</code>, <code>coroutine</code> and <code>utf8</code>. No <code>io</code>, <code>os</code> or <code>require</code>. <code>print</code> is the RICO-16 one (it draws). Use <code>math.random</code> for random numbers and <code>//</code> for integer division.</p>
+
+<h2 id="buttons">Button IDs</h2>
+<table>
+<tr><th>ID</th><th>Button</th><th>Keyboard (player 1)</th><th>Gamepad</th></tr>
+<tr><td>0</td><td>left</td><td><kbd>left</kbd></td><td>d-pad / left stick</td></tr>
+<tr><td>1</td><td>right</td><td><kbd>right</kbd></td><td>d-pad / left stick</td></tr>
+<tr><td>2</td><td>up</td><td><kbd>up</kbd></td><td>d-pad / left stick</td></tr>
+<tr><td>3</td><td>down</td><td><kbd>down</kbd></td><td>d-pad / left stick</td></tr>
+<tr><td>4</td><td>A</td><td><kbd>x</kbd></td><td>right face button (B on Xbox)</td></tr>
+<tr><td>5</td><td>B</td><td><kbd>z</kbd></td><td>bottom face button (A on Xbox)</td></tr>
+<tr><td>6</td><td>X</td><td><kbd>s</kbd></td><td>top face button (Y on Xbox)</td></tr>
+<tr><td>7</td><td>Y</td><td><kbd>a</kbd></td><td>left face button (X on Xbox)</td></tr>
+<tr><td>8</td><td>L</td><td><kbd>q</kbd></td><td>left shoulder</td></tr>
+<tr><td>9</td><td>R</td><td><kbd>w</kbd></td><td>right shoulder</td></tr>
+<tr><td>10</td><td>start</td><td><kbd>enter</kbd></td><td>start</td></tr>
+</table>
+<p>The face buttons go by position like on a SNES pad, so A is on the right. Up to 4 gamepads, the first one is also player 1.</p>
+
+<h2 id="hotkeys">Hotkeys</h2>
+<table>
+<tr><th>Key</th><th>What it does</th></tr>
+<tr><td><kbd>esc</kbd></td><td>Shell &harr; editors. While a cart runs: stop it and go back.</td></tr>
+<tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>Code, sprite, map editor (works from the shell and while running too).</td></tr>
+<tr><td><kbd>ctrl+1</kbd> <kbd>ctrl+2</kbd> <kbd>ctrl+3</kbd></td><td>Same, inside the editors.</td></tr>
+<tr><td><kbd>ctrl+r</kbd></td><td>Run the cart.</td></tr>
+<tr><td><kbd>ctrl+s</kbd></td><td>Save the cart.</td></tr>
+<tr><td><kbd>tab</kbd> while running</td><td>Try the cart in the next screen mode. Not saved.</td></tr>
+</table>
+
+<h2 id="editors">Editors</h2>
+<p>The sfx and music editors are hidden in v0.1, they come back in the next version. Sound from code works.</p>
+<h3>Code</h3>
+<table>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd> (or <kbd>ctrl+shift+z</kbd>)</td><td>Undo / redo</td></tr>
+<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd></td><td>Copy, cut, paste</td></tr>
+<tr><td><kbd>ctrl+a</kbd></td><td>Select all</td></tr>
+<tr><td><kbd>shift</kbd> + arrows, mouse drag</td><td>Select</td></tr>
+<tr><td><kbd>home</kbd> / <kbd>end</kbd></td><td>Start / end of the line (with <kbd>ctrl</kbd>: of the file)</td></tr>
+<tr><td><kbd>page up</kbd> / <kbd>page down</kbd></td><td>Scroll a screen</td></tr>
+</table>
+<p>The status bar shows the line and how many tokens you've used.</p>
+<h3>Sprite</h3>
+<table>
+<tr><td>left click</td><td>Paint with the pen, fill or eraser</td></tr>
+<tr><td>right click</td><td>Pick the colour under the mouse</td></tr>
+<tr><td>arrows</td><td>Previous / next sprite (up and down jump a row)</td></tr>
+<tr><td><code>pal - +</code></td><td>Change the palette this sprite uses</td></tr>
+<tr><td>1-8</td><td>Sheet pages, 64 sprites each</td></tr>
+</table>
+<h3>Map</h3>
+<table>
+<tr><td>left click</td><td>Put the selected sprite</td></tr>
+<tr><td>right click</td><td>Pick the sprite under the mouse</td></tr>
+<tr><td>arrows, middle drag</td><td>Scroll</td></tr>
+<tr><td>layer 0-3</td><td>Pick the layer you're editing (the ones below are drawn too)</td></tr>
+</table>
+
+<h2 id="color">How colour works</h2>
+<p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code>. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
+<p>Shapes, text and <code>cls</code> always use palette 0. Colour 0 is transparent for sprites and maps unless you change it with <code>palt</code>.</p>
+<table>
+<tr><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th></tr>
+<tr><td>0</td><td><span class="pill" style="background:#1a1625">1a1625</span></td><td>4</td><td><span class="pill" style="background:#c9c3d6;color:#1a1625">c9c3d6</span></td><td>8</td><td><span class="pill" style="background:#4f7a7a">4f7a7a</span></td><td>12</td><td><span class="pill" style="background:#e39a9a;color:#1a1625">e39a9a</span></td></tr>
+<tr><td>1</td><td><span class="pill" style="background:#2e2a3f">2e2a3f</span></td><td>5</td><td><span class="pill" style="background:#f2ece4;color:#1a1625">f2ece4</span></td><td>9</td><td><span class="pill" style="background:#8db3a8;color:#1a1625">8db3a8</span></td><td>13</td><td><span class="pill" style="background:#8a5a44">8a5a44</span></td></tr>
+<tr><td>2</td><td><span class="pill" style="background:#4a4560">4a4560</span></td><td>6</td><td><span class="pill" style="background:#5c6f8f">5c6f8f</span></td><td>10</td><td><span class="pill" style="background:#6b3d5c">6b3d5c</span></td><td>14</td><td><span class="pill" style="background:#c98f5e;color:#1a1625">c98f5e</span></td></tr>
+<tr><td>3</td><td><span class="pill" style="background:#7a7391">7a7391</span></td><td>7</td><td><span class="pill" style="background:#2f4a52">2f4a52</span></td><td>11</td><td><span class="pill" style="background:#b0607a">b0607a</span></td><td>15</td><td><span class="pill" style="background:#e3c78f;color:#1a1625">e3c78f</span></td></tr>
+</table>
+
+<h2 id="sound">Sound</h2>
+<p>It's a synth, every sound is made from waveforms. Channels 0-3 play music, channels 4-7 play sfx. An sfx is 32 notes, each with its own pitch, wave, volume and effect. It stops after the last note that isn't silent, unless it loops.</p>
+<table>
+<tr><th>#</th><th>Wave</th><th>#</th><th>Effect</th></tr>
+<tr><td>0</td><td>sine</td><td>0</td><td>none</td></tr>
+<tr><td>1</td><td>triangle</td><td>1</td><td>slide from the last note</td></tr>
+<tr><td>2</td><td>saw</td><td>2</td><td>vibrato</td></tr>
+<tr><td>3</td><td>square</td><td>3</td><td>drop</td></tr>
+<tr><td>4</td><td>pulse</td><td>4</td><td>fade in</td></tr>
+<tr><td>5</td><td>thin pulse</td><td>5</td><td>fade out</td></tr>
+<tr><td>6</td><td>organ</td><td>6</td><td>arpeggio fast</td></tr>
+<tr><td>7</td><td>noise</td><td>7</td><td>arpeggio slow</td></tr>
+</table>
+<p>A small example, a jump sound on A:</p>
+<pre>function _init()
+  sfxset(0, 0, 48, 3, 5, 1)  -- C4, square, slide
+  sfxset(0, 1, 55, 3, 5, 1)  -- G4
+  sfxset(0, 2, 60, 3, 3, 5)  -- C5, fade out
+  sfxspeed(0, 3)
+end
+
+function _update()
+  if btnp(4) then sfx(0) end
+end</pre>
+
+<h2 id="tokens">Tokens</h2>
+<p>Code is limited to 16,384 tokens, not characters, so comments, spaces and long names are free. Each name, number, string and operator is one token. <code>end</code>, <code>local</code>, commas, dots, semicolons, colons and closing brackets cost nothing. The code editor shows the count in the status bar.</p>
+
+<h2 id="carts">Cart files</h2>
+<table>
+<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps, palettes, sfx and music. Easy to diff and keep in git.</td></tr>
+<tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 256x256 png, so it shows a label. Up to 64 KB compressed. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
+<tr><td><code>.lua</code></td><td>Just code. Loads fine, saving turns it into a <code>.r16</code>.</td></tr>
+</table>
+<p>The screen mode is a line at the top of the <code>.r16</code> file: <code>mode 0</code> (256x224), <code>mode 1</code> (320x180) or <code>mode 2</code> (512x448).</p>
+<p>If a cart crashes you get the error on screen. Fix it and save, it reloads by itself.</p>
+
+<h2 id="startup">Startup options</h2>
+<pre>rico16              <span class="muted">-- boot into the shell</span>
+rico16 mygame.r16   <span class="muted">-- load a cart and run it</span></pre>
+<p>An exported game is a copy of rico16 with the cart inside, it just plays the cart.</p>
+
+<h2 id="license">License</h2>
+<p>RICO-16 is MIT licensed, the source is on <a href="https://github.com/FinochioM/rico16">GitHub</a>. The font is Everyday Slight by VEXED.</p>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>
