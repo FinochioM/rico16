@@ -30,7 +30,6 @@
   <li><a href="#hotkeys">Hotkeys</a></li>
   <li><a href="#editors">Editors</a></li>
   <li><a href="#color">How colour works</a></li>
-  <li><a href="#sound">Sound</a></li>
   <li><a href="#tokens">Tokens</a></li>
   <li><a href="#carts">Cart files</a></li>
   <li><a href="#startup">Startup options</a></li>
@@ -40,7 +39,7 @@
 <h2 id="welcome">Welcome</h2>
 <p>RICO-16 is a fantasy console, the spiritual successor to PICO-8. Think of it like the SNES was for the NES: same idea, one generation later.</p>
 <p>You write your games (carts) in Lua 5.4 and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows or the web.</p>
-<p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7, an 8 channel synth and 16,384 tokens of code.</p>
+<p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7 and 16,384 tokens of code.</p>
 
 <h2 id="start">Getting started</h2>
 <p>Download it from <a href="https://efematt.itch.io/rico16">itch.io</a> (Linux and Windows), unzip and run <code>rico16</code> (or <code>rico16.exe</code>). On Linux, <code>bash install_linux.sh</code> adds it to your app menu.</p>
@@ -80,7 +79,6 @@ end</pre>
 <tr><td>COLOURS</td><td>16 palettes of 16 colours, any 24-bit RGB. Every sprite picks its own palette.</td></tr>
 <tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale. The sheet is 256x512 pixels.</td></tr>
 <tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
-<tr><td>SOUND</td><td>8 channel synth, 8 waveforms, 8 effects. 64 sfx of 32 notes, 64 music patterns. No samples.</td></tr>
 <tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start. Keyboard is player 1, gamepads work too.</td></tr>
 <tr><td>CODE</td><td>Lua 5.4, 16,384 tokens.</td></tr>
 <tr><td>CART</td><td>64 KB compressed, saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
@@ -155,16 +153,6 @@ end</pre>
 <tr><td><code class="fn">btnp(b, [player=0]) -&gt; bool</code></td><td>Was it just pressed? If you keep holding it, it's true again after 15 frames and then every 4 frames.</td></tr>
 </table>
 
-<h3>Sound</h3>
-<table class="api">
-<tr><td><code class="fn">sfx(n, [channel=-1])</code></td><td>Play sfx <code>n</code> (0-63). Without a channel it picks a free one of 4-7.</td></tr>
-<tr><td><code class="fn">sfx(-1, [channel=-1])</code></td><td>Stop a channel, or all the sfx channels (4-7).</td></tr>
-<tr><td><code class="fn">music([p=-1])</code></td><td>Play music from pattern <code>p</code> (0-63). <code>music()</code> or <code>music(-1)</code> stops it.</td></tr>
-<tr><td><code class="fn">sfxset(n, i, pitch, [wave=0], [vol=5], [fx=0])</code></td><td>Set note <code>i</code> (0-31) of sfx <code>n</code>. <code>pitch</code> 0-95 (48 is C4, 57 is A4 = 440 Hz), <code>vol</code> 0-7, wave and fx below.</td></tr>
-<tr><td><code class="fn">sfxspeed(n, speed, [loop_start=0], [loop_end=0])</code></td><td>Set how long each note of sfx <code>n</code> lasts (1-255, 16 is the default, about 0.13 s). If <code>loop_end &gt; loop_start</code> those notes loop.</td></tr>
-<tr><td><code class="fn">pattern(p, flags, s0, [s1=-1], [s2=-1], [s3=-1])</code></td><td>Set music pattern <code>p</code>: the sfx for channels 0-3 (-1 is silent). <code>flags</code>: 1 = loop start, 2 = loop back from here, 4 = stop after this one. Add them up.</td></tr>
-</table>
-
 <h3>Lua</h3>
 <p>You get Lua 5.4 with <code>table</code>, <code>string</code>, <code>math</code>, <code>coroutine</code> and <code>utf8</code>. No <code>io</code>, <code>os</code> or <code>require</code>. <code>print</code> is the RICO-16 one (it draws). Use <code>math.random</code> for random numbers and <code>//</code> for integer division.</p>
 
@@ -197,7 +185,6 @@ end</pre>
 </table>
 
 <h2 id="editors">Editors</h2>
-<p>The sfx and music editors are hidden in v0.1, they come back in the next version. Sound from code works.</p>
 <h3>Code</h3>
 <table>
 <tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd> (or <kbd>ctrl+shift+z</kbd>)</td><td>Undo / redo</td></tr>
@@ -235,37 +222,12 @@ end</pre>
 <tr><td>3</td><td><span class="pill" style="background:#7a7391">7a7391</span></td><td>7</td><td><span class="pill" style="background:#2f4a52">2f4a52</span></td><td>11</td><td><span class="pill" style="background:#b0607a">b0607a</span></td><td>15</td><td><span class="pill" style="background:#e3c78f;color:#1a1625">e3c78f</span></td></tr>
 </table>
 
-<h2 id="sound">Sound</h2>
-<p>It's a synth, every sound is made from waveforms. Channels 0-3 play music, channels 4-7 play sfx. An sfx is 32 notes, each with its own pitch, wave, volume and effect. It stops after the last note that isn't silent, unless it loops.</p>
-<table>
-<tr><th>#</th><th>Wave</th><th>#</th><th>Effect</th></tr>
-<tr><td>0</td><td>sine</td><td>0</td><td>none</td></tr>
-<tr><td>1</td><td>triangle</td><td>1</td><td>slide from the last note</td></tr>
-<tr><td>2</td><td>saw</td><td>2</td><td>vibrato</td></tr>
-<tr><td>3</td><td>square</td><td>3</td><td>drop</td></tr>
-<tr><td>4</td><td>pulse</td><td>4</td><td>fade in</td></tr>
-<tr><td>5</td><td>thin pulse</td><td>5</td><td>fade out</td></tr>
-<tr><td>6</td><td>organ</td><td>6</td><td>arpeggio fast</td></tr>
-<tr><td>7</td><td>noise</td><td>7</td><td>arpeggio slow</td></tr>
-</table>
-<p>A small example, a jump sound on A:</p>
-<pre>function _init()
-  sfxset(0, 0, 48, 3, 5, 1)  -- C4, square, slide
-  sfxset(0, 1, 55, 3, 5, 1)  -- G4
-  sfxset(0, 2, 60, 3, 3, 5)  -- C5, fade out
-  sfxspeed(0, 3)
-end
-
-function _update()
-  if btnp(4) then sfx(0) end
-end</pre>
-
 <h2 id="tokens">Tokens</h2>
 <p>Code is limited to 16,384 tokens, not characters, so comments, spaces and long names are free. Each name, number, string and operator is one token. <code>end</code>, <code>local</code>, commas, dots, semicolons, colons and closing brackets cost nothing. The code editor shows the count in the status bar.</p>
 
 <h2 id="carts">Cart files</h2>
 <table>
-<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps, palettes, sfx and music. Easy to diff and keep in git.</td></tr>
+<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps and palettes. Easy to diff and keep in git.</td></tr>
 <tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 256x256 png, so it shows a label. Up to 64 KB compressed. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
 <tr><td><code>.lua</code></td><td>Just code. Loads fine, saving turns it into a <code>.r16</code>.</td></tr>
 </table>

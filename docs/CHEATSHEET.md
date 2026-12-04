@@ -65,19 +65,6 @@ Shapes and text use palette 0, sprites use their own.
 | 8 9 | L R | q w |
 | 10 | start | enter |
 
-## sound
-
-| | |
-|---|---|
-| `sfx(n, [ch])` / `sfx(-1, [ch])` | play / stop an sfx (0-63) |
-| `music([p])` / `music(-1)` | play from pattern p / stop |
-| `sfxset(n, i, pitch, [wave=0], [vol=5], [fx=0])` | note i (0-31), pitch 0-95 (48 = C4), vol 0-7 |
-| `sfxspeed(n, speed, [loop_start], [loop_end])` | note length, 16 by default |
-| `pattern(p, flags, s0, [s1], [s2], [s3])` | flags: 1 loop start, 2 loop end, 4 stop |
-
-Waves: 0 sine, 1 triangle, 2 saw, 3 square, 4 pulse, 5 thin, 6 organ, 7 noise.
-Effects: 0 none, 1 slide, 2 vibrato, 3 drop, 4 fade in, 5 fade out, 6 arp fast, 7 arp slow.
-
 ## shell
 
 `new`, `load <cart>`, `run`, `resume`, `save [name]` (`name.png` saves a png cart),

@@ -1,6 +1,6 @@
 # RICO-16
 
-The spiritual successor to PICO-8
+the spiritual successor to PICO-8
 
 RICO-16 is a fantasy console. It's like the SNES was for the NES: PICO-8's idea,
 one generation later. You write games in Lua 5.4, make the sprites and maps in
@@ -22,8 +22,6 @@ the built-in editors and save everything as one cart file (or a png).
 | Code | Lua 5.4, 16,384 tokens |
 | Cart | 64 KB, as text (`.r16`) or png (`.r16.png`) |
 | Export | Linux, Windows, web |
-
-_**NOTE**: The sfx and music editors are still W.I.P_
 
 ## Quick start
 
@@ -74,13 +72,13 @@ bash scripts/test.sh
 bash scripts/package.sh 0.1      # release zip in dist/
 ```
 
-Linux and Windows. The web player needs emscripten 7.0.1, see
+Linux and Windows (Git Bash). The web player needs emscripten 7.0.1, see
 `scripts/build_web.sh`.
 
 Code layout: `source/rico` is the console itself (memory, drawing, sprites,
-maps, synth), `source/luabind` the Lua API, `source/editors` the editors,
-`source/console` the shell and main loop, `source/backend_sdl3` the window,
-input and audio.
+maps), `source/luabind` the Lua API, `source/editors` the editors,
+`source/console` the shell and main loop, `source/backend_sdl3` the window
+and input.
 
 ## Licence
 

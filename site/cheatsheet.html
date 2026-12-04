@@ -29,7 +29,6 @@ function _draw()   -- after _update</pre></section>
 <tr><td>colours</td><td>16 palettes x 16</td></tr>
 <tr><td>sprites</td><td>512 of 16x16</td></tr>
 <tr><td>map</td><td>4 layers, 128x128 tiles</td></tr>
-<tr><td>sound</td><td>8 ch, 64 sfx, 64 patterns</td></tr>
 <tr><td>code</td><td>Lua 5.4, 16,384 tokens</td></tr>
 <tr><td>cart</td><td>64 KB</td></tr>
 </table></section>
@@ -70,17 +69,6 @@ btnp(b,[player])</pre><table>
 <tr><td>6 7</td><td>X Y</td><td>s a</td></tr>
 <tr><td>8 9</td><td>L R</td><td>q w</td></tr>
 <tr><td>10</td><td>start</td><td>enter</td></tr>
-</table></section>
-
-<section><h3>sound</h3><pre>sfx(n,[ch])      sfx(-1)
-music([p])       music(-1)
-sfxset(n,i,pitch,[wave],[vol],[fx])
-sfxspeed(n,speed,[ls],[le])
-pattern(p,flags,s0,[s1],[s2],[s3])</pre><table>
-<tr><td>wave</td><td>0 sine 1 tri 2 saw 3 square 4 pulse 5 thin 6 organ 7 noise</td></tr>
-<tr><td>fx</td><td>0 none 1 slide 2 vibrato 3 drop 4 fade in 5 fade out 6 arp fast 7 arp slow</td></tr>
-<tr><td>pitch</td><td>0-95, 48 = C4</td></tr>
-<tr><td>flags</td><td>1 loop start, 2 loop end, 4 stop</td></tr>
 </table></section>
 
 <section><h3>shell</h3><table>
