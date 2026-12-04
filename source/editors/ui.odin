@@ -6,13 +6,13 @@ Rect :: struct {
 	x, y, w, h: int,
 }
 
-SHEET :: Rect{0, 142, 256, 64}
+SHEET :: Rect{0, 151, 256, 64}
 PAGE_SPRITES :: 64
 PAGES :: rico.MAX_SPRITES / PAGE_SPRITES
 PAGE_LABELS := [PAGES]string{"1", "2", "3", "4", "5", "6", "7", "8"}
 
 page_rect :: proc(i: int) -> Rect {
-	return {4 + i * 16, 207, 14, 8}
+	return {8 + i * 12, 142, 11, 9}
 }
 
 @(private)
@@ -74,17 +74,17 @@ button :: proc(ed: ^Editors, r: Rect, label: string, on: bool, icon := Part.Icon
 		ed.pointer = .Hand
 	}
 
+	if i >= 0 && cell(ed, icon, i, 1 if on else 0, r) {
+		return
+	}
+
 	if has(ed, .Button) {
 		row := 0
 		if over {row = 1}
 		if on {row = 2}
-		hslice(mem, ed.skin[.Button], r.x, r.y, r.w, row, CELL[.Button].y)
+		hslice(mem, ed.skin[.Button], r.x, r.y, r.w, row, cell_size(ed, .Button).y)
 	} else {
 		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, ACCENT if on else BAR)
-	}
-
-	if i >= 0 && cell(ed, icon, i, 1 if on else 0, r) {
-		return
 	}
 
 	tw := rico.text_width(mem, label)

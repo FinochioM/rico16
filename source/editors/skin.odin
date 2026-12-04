@@ -6,22 +6,36 @@ import "rico16:rico"
 Part :: enum u8 {
 	Cursor, Topbar, Statusbar, Tabs, Button, Icons,
 	Waves, Fx, Panel, Select, Pixel, Swatch, Mouse,
+    Layout_Code, Layout_Sprite, Layout_Map, Layout_Sfx, Layout_Music,
 }
 
-CELL := [Part][2]int {
-	.Cursor = {0, 0},
-	.Topbar = {0, 0},
-	.Statusbar = {0, 0},
-	.Tabs = {16, 9},
-	.Button = {0, 8},
-	.Icons = {8, 8},
-	.Waves = {16, 6},
-	.Fx = {16, 6},
-	.Panel = {0, 0},
-	.Select = {0, 0},
-	.Pixel = {0, 0},
-	.Swatch = {0, 0},
-	.Mouse = {8, 8},
+LAYOUTS := [Tab]Part {
+	.Code = .Layout_Code,
+	.Sprite = .Layout_Sprite,
+	.Map = .Layout_Map,
+	.Sfx = .Layout_Sfx,
+	.Music = .Layout_Music,
+}
+
+GRID := [Part][2]int {
+	.Cursor = {1, 1},
+	.Topbar = {1, 1},
+	.Statusbar = {1, 1},
+	.Tabs = {5, 2},
+	.Button = {1, 3},
+	.Icons = {9, 2},
+	.Waves = {8, 2},
+	.Fx = {8, 2},
+	.Panel = {1, 1},
+	.Select = {1, 1},
+	.Pixel = {1, 1},
+	.Swatch = {1, 1},
+	.Mouse = {3, 1},
+    .Layout_Code = {1, 1},
+	.Layout_Sprite = {1, 1},
+	.Layout_Map = {1, 1},
+	.Layout_Sfx = {1, 1},
+	.Layout_Music = {1, 1},
 }
 
 Icon :: enum u8 {
@@ -74,6 +88,16 @@ skin_file :: proc(p: Part) -> []u8 {
 		return ui_file("swatch.png")
 	case .Mouse:
 		return ui_file("mouse.png")
+	case .Layout_Code:
+		return ui_file("layout_code.png")
+	case .Layout_Sprite:
+		return ui_file("layout_sprite.png")
+	case .Layout_Map:
+		return ui_file("layout_map.png")
+	case .Layout_Sfx:
+		return ui_file("layout_sfx.png")
+	case .Layout_Music:
+		return ui_file("layout_music.png")
 	}
 
 	return nil
@@ -97,6 +121,12 @@ skin_destroy :: proc(ed: ^Editors) {
 
 has :: proc(ed: ^Editors, p: Part) -> bool {
 	return ed.skin[p].w > 0
+}
+
+cell_size :: proc(ed: ^Editors, p: Part) -> [2]int {
+	img := ed.skin[p]
+	g := GRID[p]
+	return {img.w / g.x, img.h / g.y}
 }
 
 hslice :: proc(mem: ^rico.Memory, img: rico.Image, x, y, w: int, row := 0, row_h := -1) {
@@ -136,7 +166,7 @@ cell :: proc(ed: ^Editors, p: Part, i, row: int, r: Rect) -> bool {
 		return false
 	}
 
-	c := CELL[p]
+    c := cell_size(ed, p)
 	rico.blit(ed.mem, ed.skin[p], r.x + (r.w - c.x) / 2, r.y + (r.h - c.y) / 2, i * c.x, row * c.y, c.x, c.y)
 
 	return true
@@ -155,7 +185,7 @@ outline :: proc(ed: ^Editors, p: Part, r: Rect) -> bool {
 
 panel :: proc(ed: ^Editors, r: Rect, fallback := true) {
 	if !has(ed, .Panel) {
-		if fallback {
+		if fallback && !has(ed, LAYOUTS[ed.tab]) {
 			frame(ed.mem, r, BAR)
 		}
 		return
@@ -181,7 +211,7 @@ draw_mouse :: proc(ed: ^Editors, mem: ^rico.Memory, m: platform.Mouse, p: Pointe
 		return false
 	}
 
-	c := CELL[.Mouse]
+    c := cell_size(ed, .Mouse)
 	tip := POINTER_TIP[p]
 	rico.blit(mem, ed.skin[.Mouse], m.x - tip.x, m.y - tip.y, int(p) * c.x, 0, c.x, c.y)
 

@@ -1,12 +1,10 @@
 rico16 cart 1
 mode 0
 __lua__
-function _init() 
-
+function _init()
 end
 
 function _update()
-
 end
 
 function _draw()

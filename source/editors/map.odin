@@ -2,10 +2,10 @@ package editors
 
 import "rico16:rico"
 
-MAP_VIEW :: Rect{0, 19, 256, 122}
+MAP_VIEW :: Rect{0, 20, 256, 120}
 
 layer_rect :: proc(l: int) -> Rect {
-	return {30 + l * 12, 10, 10, 8}
+	return {30 + l * 12, 10, 11, 9}
 }
 
 LAYER_LABELS := [rico.MAP_LAYERS]string{"0", "1", "2", "3"}
@@ -100,7 +100,9 @@ map_draw :: proc(ed: ^Editors) {
 		}
 	}
 
-	rico.print(mem, "layer", 4, 11, TEXT)
+	if !has(ed, .Layout_Map) {
+		rico.print(mem, "layer", 4, 11, TEXT)
+	}
 	for l in 0..<rico.MAP_LAYERS {
 		button(ed, layer_rect(l), LAYER_LABELS[l], l == ed.layer)
 	}

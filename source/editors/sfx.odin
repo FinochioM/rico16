@@ -3,15 +3,15 @@ package editors
 import "core:fmt"
 import "rico16:rico"
 
-SFX_PREV :: Rect{4, 10, 10, 8}
-SFX_NEXT :: Rect{46, 10, 10, 8}
-SPEED_DOWN :: Rect{62, 10, 10, 8}
-SPEED_UP :: Rect{110, 10, 10, 8}
-LOOP_START_DOWN :: Rect{126, 10, 10, 8}
-LOOP_START_UP :: Rect{160, 10, 10, 8}
-LOOP_END_DOWN :: Rect{174, 10, 10, 8}
-LOOP_END_UP :: Rect{208, 10, 10, 8}
-SFX_PLAY :: Rect{224, 10, 28, 8}
+SFX_PREV :: Rect{4, 10, 11, 9}
+SFX_NEXT :: Rect{45, 10, 11, 9}
+SPEED_DOWN :: Rect{62, 10, 11, 9}
+SPEED_UP :: Rect{109, 10, 11, 9}
+LOOP_START_DOWN :: Rect{126, 10, 11, 9}
+LOOP_START_UP :: Rect{159, 10, 11, 9}
+LOOP_END_DOWN :: Rect{174, 10, 11, 9}
+LOOP_END_UP :: Rect{207, 10, 11, 9}
+SFX_PLAY :: Rect{224, 10, 29, 9}
 
 NOTE_W :: 8
 PITCH_AREA :: Rect{0, 20, rico.SFX_NOTES * NOTE_W, rico.MAX_PITCH + 1}
@@ -26,11 +26,11 @@ WAVE_COLORS := [rico.Wave]u8{.Sine = 9, .Triangle = 8, .Saw = 14, .Square = 12, 
 DIGITS := [8]string{"0", "1", "2", "3", "4", "5", "6", "7"}
 
 wave_button :: proc(i: int) -> Rect {
-	return {4 + i * 31, 168, 29, 8}
+	return {4 + i * 31, 168, 29, 9}
 }
 
 fx_button :: proc(i: int) -> Rect {
-	return {4 + i * 31, 180, 29, 8}
+	return {4 + i * 31, 180, 29, 9}
 }
 
 @(private)

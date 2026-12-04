@@ -10,14 +10,14 @@ Tool :: enum u8 {
 ZOOM :: 8
 SWATCH :: 12
 
-CANVAS :: Rect{4, 12, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
-SWATCHES :: Rect{140, 12, 4 * SWATCH, 4 * SWATCH}
-PAL_DOWN :: Rect{194, 12, 10, 8}
-PAL_UP :: Rect{242, 12, 10, 8}
-PEN :: Rect{194, 24, 27, 8}
-FILL :: Rect{225, 24, 27, 8}
-PREVIEW_X :: 194
-PREVIEW_Y :: 38
+CANVAS :: Rect{8, 12, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
+PEN :: Rect{144, 12, 11, 9}
+FILL :: Rect{156, 12, 11, 9}
+SWATCHES :: Rect{144, 26, 4 * SWATCH, 4 * SWATCH}
+PAL_DOWN :: Rect{144, 78, 11, 9}
+PAL_UP :: Rect{181, 78, 11, 9}
+PREVIEW_X :: 200
+PREVIEW_Y :: 26
 
 NEIGHBOURS := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 

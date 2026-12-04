@@ -3,9 +3,9 @@ package editors
 import "core:fmt"
 import "rico16:rico"
 
-BRUSH_DOWN :: Rect{4, 10, 10, 8}
-BRUSH_UP :: Rect{52, 10, 10, 8}
-MUSIC_PLAY :: Rect{224, 10, 28, 8}
+BRUSH_DOWN :: Rect{4, 10, 11, 9}
+BRUSH_UP :: Rect{51, 10, 11, 9}
+MUSIC_PLAY :: Rect{224, 10, 29, 9}
 
 ROWS_Y :: 20
 ROW_H :: 10
@@ -14,11 +14,11 @@ MUSIC_ROWS :: 19
 FLAG_LABELS := [rico.Pattern_Flag]string{.Loop_Start = "[", .Loop_End = "]", .Stop = "x"}
 
 cell_rect :: proc(row, ch: int) -> Rect {
-	return {24 + ch * 30, ROWS_Y + row * ROW_H, 28, 8}
+	return {24 + ch * 30, ROWS_Y + row * ROW_H, 29, 9}
 }
 
 flag_rect :: proc(row: int, f: rico.Pattern_Flag) -> Rect {
-	return {150 + int(f) * 14, ROWS_Y + row * ROW_H, 12, 8}
+	return {150 + int(f) * 14, ROWS_Y + row * ROW_H, 13, 9}
 }
 
 @(private)
@@ -60,7 +60,7 @@ music_update :: proc(ed: ^Editors, input: Input) {
 			}
 		}
 
-		if pressed_on(ed, {0, ROWS_Y + row * ROW_H, 22, 8}) {
+		if pressed_on(ed, {0, ROWS_Y + row * ROW_H, 22, 9}) {
 			ed.pattern = p
 		}
 	}

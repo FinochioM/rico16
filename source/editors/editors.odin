@@ -168,6 +168,10 @@ draw :: proc(ed: ^Editors) {
 
 	rico.cls(mem, BG)
 
+	if layout := LAYOUTS[ed.tab]; has(ed, layout) {
+		rico.draw_image(mem, ed.skin[layout], 0, 0)
+	}
+
 	switch ed.tab {
 	case .Code:
 		code_draw(ed)
@@ -231,23 +235,23 @@ status_text :: proc(ed: ^Editors) -> string {
 		l := line_of(&ed.code, ed.code.cursor)
 		return fmt.tprintf("line %d/%d   %d tokens", l + 1, len(ed.code.lines), ed.tokens)
 	case .Sprite:
-		return fmt.tprintf("sprite %d   colour %d   rmb picks a colour", ed.sprite, ed.color)
+		return fmt.tprintf("sprite %d", ed.sprite)
 	case .Map:
 		if cx, cy, ok := map_cell(ed); ok {
-			return fmt.tprintf("x %d y %d   tile %d   layer %d", cx, cy, ed.sprite, ed.layer)
+			return fmt.tprintf("x %d y %d   tile %d", cx, cy, ed.sprite)
 		}
-		return fmt.tprintf("tile %d   layer %d   rmb picks, mmb or arrows pan", ed.sprite, ed.layer)
+		return fmt.tprintf("tile %d   layer %d", ed.sprite, ed.layer)
 	case .Sfx:
 		if inside(ed, PITCH_AREA) || inside(ed, VOL_AREA) {
 			n := ed.rom.sfx[ed.sfx].notes[note_at(ed)]
 			return fmt.tprintf("note %d   pitch %d   vol %d   %s %s", note_at(ed), n.pitch, n.vol, WAVE_NAMES[n.wave], FX_NAMES[n.fx])
 		}
-		return "lmb draws, rmb silences   space plays"
+		return fmt.tprintf("sfx %d", ed.sfx)
 	case .Music:
-		return fmt.tprintf("pattern %d   lmb puts sfx %d, rmb clears   space plays", ed.pattern, ed.brush)
+		return fmt.tprintf("pattern %d", ed.pattern)
 	}
 
-	return "ctrl+s save   ctrl+r run   esc shell"
+	return ""
 }
 
 stop_sound :: proc(ed: ^Editors) {
@@ -257,8 +261,9 @@ stop_sound :: proc(ed: ^Editors) {
 @(private)
 tab_span :: proc(ed: ^Editors, tab: Tab) -> (x0, x1: int) {
 	if has(ed, .Tabs) {
-		x0 = 4 + int(tab) * CELL[.Tabs].x
-		return x0, x0 + CELL[.Tabs].x - 1
+		tw := cell_size(ed, .Tabs).x
+		x0 = 4 + int(tab) * tw
+		return x0, x0 + tw - 1
 	}
 
 	x := 4
