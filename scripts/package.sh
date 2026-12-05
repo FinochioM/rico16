@@ -1,15 +1,34 @@
-#!/usr/bin/env bash
-# release zip for the OS you're on: dist/rico16-<version>-<os>.zip
-# usage: bash scripts/package.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-0.1}"
+version="$(sed -n 's/^VERSION :: "\(.*\)"/\1/p' source/console/main.odin)"
+mkdir -p dist
 
 case "$(uname -s)" in
   Linux) os=linux ;;
   MINGW*|MSYS*|CYGWIN*) os=windows ;;
   *) echo "no release zip for $(uname -s) yet"; exit 1 ;;
 esac
+
+zip_here() {
+  if [ "$os" = windows ]; then
+    powershell.exe -NoProfile -Command "Compress-Archive -Path '*' -DestinationPath '$(cygpath -w "$1")' -Force"
+  elif command -v zip >/dev/null; then
+    zip -qry "$1" .
+  else
+    python3 -m zipfile -c "$1" *
+  fi
+}
+
+if [ "${1:-}" = web ]; then
+  src="${2:?usage: bash scripts/package.sh web <name>_export/web}"
+  if [ ! -f "$src/index.html" ]; then echo "no index.html in $src"; exit 1; fi
+  name="$(basename "$(dirname "$(realpath "$src")")")"
+  out="$PWD/dist/${name%_export}-web.zip"
+  rm -f "$out"
+  (cd "$src" && zip_here "$out")
+  echo "made dist/$(basename "$out")"
+  exit 0
+fi
 
 bash scripts/build.sh release
 
@@ -26,14 +45,14 @@ else
 fi
 
 cp carts/*.r16 "$dir/carts/"
-cp scripts/readme.txt "$dir/README.txt"
+sed "s/{{version}}/$version/" scripts/readme.txt > "$dir/README.txt"
 cp LICENSE "$dir/LICENSE.txt"
 
-cd dist
-if [ "$os" = linux ]; then
-  if command -v zip >/dev/null; then zip -qry "$name.zip" "$name"
-  else python3 -m zipfile -c "$name.zip" "$name"; fi
+if [ "$os" = windows ]; then
+  (cd dist && powershell.exe -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip' -Force")
+elif command -v zip >/dev/null; then
+  (cd dist && zip -qry "$name.zip" "$name")
 else
-  powershell.exe -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip' -Force"
+  (cd dist && python3 -m zipfile -c "$name.zip" "$name")
 fi
 echo "made dist/$name.zip"
