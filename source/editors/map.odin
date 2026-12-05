@@ -27,6 +27,11 @@ map_cell :: proc(ed: ^Editors) -> (cx, cy: int, ok: bool) {
 map_update :: proc(ed: ^Editors, input: Input) {
 	k := input.keys
 	m := ed.mouse
+	u := &ed.map_undo
+	art_keys(ed, u, input)
+	if clicked(ed, .Left) {
+		art_begin(u)
+	}
 
 	if .Left in k {ed.map_x -= rico.SPRITE_SIZE}
 	if .Right in k {ed.map_x += rico.SPRITE_SIZE}
@@ -47,7 +52,7 @@ map_update :: proc(ed: ^Editors, input: Input) {
 			ed.sprite = rico.mget(ed.rom, ed.layer, cx, cy)
 			ed.page = ed.sprite / PAGE_SPRITES
 		} else if .Left in m.buttons {
-			rico.mset(ed.rom, ed.layer, cx, cy, ed.sprite)
+			art_set(ed, u, .Tile, ed.layer, cy * rico.MAP_SIZE + cx, ed.sprite)
 		}
 	}
 

@@ -82,6 +82,9 @@ Editors :: struct {
 	skin_loaded: int,
 
 	pointer: Pointer,
+
+	sprite_undo: Art_Undo,
+	map_undo: Art_Undo,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
@@ -95,6 +98,8 @@ init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 
 destroy :: proc(ed: ^Editors) {
 	code_destroy(&ed.code)
+	art_destroy(&ed.sprite_undo)
+	art_destroy(&ed.map_undo)
 	skin_destroy(ed)
 	delete(ed.status)
 	free(ed.mem)

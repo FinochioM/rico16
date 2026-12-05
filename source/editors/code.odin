@@ -59,6 +59,8 @@ set_code :: proc(ed: ^Editors, code: string) {
 	ce.typing = false
 	clear_snapshots(&ce.undo)
 	clear_snapshots(&ce.redo)
+	art_clear(&ed.sprite_undo)
+	art_clear(&ed.map_undo)
 
 	index_lines(ce)
 }

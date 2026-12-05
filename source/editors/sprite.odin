@@ -43,6 +43,12 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 		ed.page = ed.sprite / PAGE_SPRITES
 	}
 
+	u := &ed.sprite_undo
+	art_keys(ed, u, input)
+	if clicked(ed, .Left) {
+		art_begin(u)
+	}
+
 	n := ed.sprite
 	s := &ed.rom.sprites[n]
 
@@ -56,13 +62,17 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 		} else if .Left in m.buttons {
 			switch ed.tool {
 			case .Pen:
-				s[i] = ed.color
+				art_set(ed, u, .Pixel, n, i, int(ed.color))
 			case .Fill:
 				if clicked(ed, .Left) {
-					flood_fill(s, x, y, ed.color)
+					filled := s^
+					flood_fill(&filled, x, y, ed.color)
+					for v, j in filled {
+						art_set(ed, u, .Pixel, n, j, int(v))
+					}
 				}
 			case .Eraser:
-				s[i] = 0
+				art_set(ed, u, .Pixel, n, i, 0)
 			}
 		}
 	}
@@ -73,10 +83,10 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 
 	p := ed.rom.sprite_pal[n]
 	if pressed_on(ed, PAL_DOWN) {
-		rico.sprpal(ed.rom, n, p - 1)
+		art_set(ed, u, .Pal, n, 0, int((p - 1) & 15))
 	}
 	if pressed_on(ed, PAL_UP) {
-		rico.sprpal(ed.rom, n, p + 1)
+		art_set(ed, u, .Pal, n, 0, int((p + 1) & 15))
 	}
 
 	if pressed_on(ed, PEN) {
