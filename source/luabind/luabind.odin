@@ -5,8 +5,12 @@ import "core:fmt"
 import "core:strings"
 import lua "vendor:lua/5.4"
 import "rico16:rico"
+import "base:runtime"
 
 MAX_TOKENS :: 16384
+HOOK_COUNT :: 100000
+
+Stop_Check :: proc() -> bool
 
 Cart :: struct {
 	L: ^lua.State,
@@ -15,7 +19,7 @@ Cart :: struct {
 	tokens: int,
 }
 
-load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string)-> bool {
+load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: Stop_Check = nil)-> bool {
 	unload(cart)
 
 	cart.mem = mem
@@ -30,6 +34,12 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string)-> bool
 	cart.L = lua.L_newstate()
 	open_libs(cart.L)
 	register_api(cart.L, mem)
+
+	if stop != nil {
+		lua.pushlightuserdata(cart.L, rawptr(stop))
+		lua.setfield(cart.L, lua.REGISTRYINDEX, "rico_stop")
+		lua.sethook(cart.L, stop_hook, lua.MASKCOUNT, HOOK_COUNT)
+	}
 
 	cname := strings.clone_to_cstring(strings.concatenate({"@", name},
 		context.temp_allocator), context.temp_allocator)
@@ -110,4 +120,17 @@ open_libs :: proc(L: ^lua.State) {
 	lua.setglobal(L, "dofile")
 	lua.pushnil(L)
 	lua.setglobal(L, "loadfile")
+}
+
+@(private)
+stop_hook :: proc "c" (L: ^lua.State, ar: ^lua.Debug) {
+	context = runtime.default_context()
+
+	lua.getfield(L, lua.REGISTRYINDEX, "rico_stop")
+	stop := Stop_Check(lua.touserdata(L, -1))
+	lua.pop(L, 1)
+
+	if stop != nil && stop() {
+		lua.L_error(L, "stopped with esc")
+	}
 }

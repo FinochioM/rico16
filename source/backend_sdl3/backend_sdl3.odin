@@ -24,6 +24,7 @@ INTERFACE :: platform.Interface {
 	set_clipboard = set_clipboard,
 	show_cursor = show_cursor,
 	set_icon = set_icon,
+	escape_down = escape_down,
 }
 
 window: ^sdl.Window
@@ -390,4 +391,9 @@ set_icon :: proc(pixels: []u32, width, height: int) {
 	defer sdl.DestroySurface(s)
 
 	_ = sdl.SetWindowIcon(window, s)
+}
+
+escape_down :: proc() -> bool {
+	sdl.PumpEvents()
+	return sdl.GetKeyboardState(nil)[sdl.Scancode.ESCAPE]
 }

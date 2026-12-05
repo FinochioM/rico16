@@ -38,7 +38,7 @@ start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string) -> 
 	p.has_audio = pf.audio_open(rico.SAMPLE_RATE)
 	p.last = pf.time()
 
-	luabind.load(&p.game, p.mem, transmute([]byte)p.code, name)
+	luabind.load(&p.game, p.mem, transmute([]byte)p.code, name, pf.escape_down)
 	return true
 }
 

@@ -164,7 +164,7 @@ run_game :: proc(con: ^Console) -> bool {
 	con.back = .Editor if con.state == .Editor else .Shell
 
 	con.ram^ = con.rom^
-	luabind.load(&con.game, con.ram, transmute([]byte)con.code, name)
+	luabind.load(&con.game, con.ram, transmute([]byte)con.code, name, backend.escape_down)
 	con.state = .Running
 
 	return true
