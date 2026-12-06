@@ -1,8 +1,3 @@
--- spin: sprite 0 from spin.png turns and grows
--- left/right: turn speed, up/down: size
--- A: sprite palette 0 or 1 (palette 1 comes from spin.pal.png)
--- B: shift the colors with pal()
-
 function _init()
   a = 0
   speed = 0.005

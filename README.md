@@ -66,14 +66,12 @@ Keyboard pad: arrows, `x` `z` = A B, `s` `a` = X Y, `q` `w` = L R, `enter` = sta
 Needs Odin dev-2026-11a (SDL3 and Lua 5.4 come with it).
 
 ```
-bash scripts/build.sh            # debug, build/debug/rico16
+bash scripts/build.sh
 bash scripts/build.sh release
 bash scripts/test.sh
-bash scripts/package.sh 0.1      # release zip in dist/
+bash scripts/build.sh release windows
+bash scripts/package.sh
 ```
-
-Linux and Windows (Git Bash). The web player needs emscripten 7.0.1, see
-`scripts/build_web.sh`.
 
 Code layout: `source/rico` is the console itself (memory, drawing, sprites,
 maps), `source/luabind` the Lua API, `source/editors` the editors,

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# the web player: needs emscripten's emcc on the PATH (source emsdk_env.sh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-debug}"
@@ -12,8 +11,6 @@ if ! command -v emcc >/dev/null; then
   echo "emcc not found, run: source ~/emsdk/emsdk_env.sh"; exit 1
 fi
 
-# lua for wasm, built once. three calls get new names so
-# source/luabind/numbers.odin can use them with 64-bit numbers.
 if [ ! -f "$lua/liblua.a" ]; then
   curl -sL "https://www.lua.org/ftp/lua-$LUA_VERSION.tar.gz" | tar xz -C "$lua"
   for f in "$lua/lua-$LUA_VERSION"/src/*.c; do
@@ -29,8 +26,6 @@ if [ "$mode" = release ]; then flags="-o:speed -vet"; else flags="-debug -vet"; 
 odin build source/web -target:js_wasm32 -build-mode:obj $flags \
   -collection:rico16=source -out:"$out/rico16.wasm.o"
 
-# odin's runtime imports sin, cos, pow, write and rand_bytes from "odin_env";
-# index.html hands those in, so they are allowed to be missing here.
 emcc -o "$out/rico16.js" "$out/rico16.wasm.o" "$lua/liblua.a" -O2 \
   --use-port=sdl3 --no-entry -sALLOW_MEMORY_GROWTH -sERROR_ON_UNDEFINED_SYMBOLS=0 \
   -sEXPORTED_FUNCTIONS=_web_start,_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8

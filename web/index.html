@@ -21,7 +21,6 @@
 	var Module = {
 		canvas: canvas,
 
-		// odin's runtime wants a few things emscripten doesn't give it
 		instantiateWasm: (imports, done) => {
 			const bytes = (ptr, len) => Module.HEAPU8.subarray(ptr, ptr + len);
 			imports.odin_env = {

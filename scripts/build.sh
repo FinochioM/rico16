@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-debug}"
+target="${2:-}"
 out="build/$mode"
-mkdir -p "$out"
 os="$(uname -s)"
 ext=""; case "$os" in MINGW*|MSYS*|CYGWIN*) ext=".exe";; esac
 if [ "$mode" = release ]; then flags="-o:speed -vet"
@@ -11,21 +11,42 @@ else flags="-debug -vet"; fi
 
 if ! ls source/console/*.odin >/dev/null 2>&1; then echo "no code yet"; exit 0; fi
 
+if [ "$target" = windows ] && [ "$os" = Linux ]; then
+  out="build/$mode-windows"
+  mkdir -p "$out"
+  sdk="${WINSDK:-$HOME/xwin}"
+  for tool in lld-link llvm-rc; do
+    if ! command -v "$tool" >/dev/null; then echo "need $tool (sudo apt install lld llvm)"; exit 1; fi
+  done
+  if [ ! -d "$sdk/crt/lib/x86_64" ] || [ ! -d "$sdk/sdk/lib/um/x86_64" ]; then
+    echo "no Windows SDK in $sdk (xwin --accept-license splat --output $sdk)"; exit 1
+  fi
+  link="/LIBPATH:$sdk/crt/lib/x86_64 /LIBPATH:$sdk/sdk/lib/um/x86_64 /LIBPATH:$sdk/sdk/lib/ucrt/x86_64"
+  if [ "$mode" = release ]; then link="$link /subsystem:windows"; fi
+  if [ -f assets/icon/icon.ico ]; then
+    printf '1 ICON "%s"\n' "$PWD/assets/icon/icon.ico" > "$out/rico16.rc"
+    llvm-rc -no-preprocess /fo "$out/rico16.res" "$out/rico16.rc"
+    link="$link $PWD/$out/rico16.res"
+  fi
+  odin build source/console -target:windows_amd64 -linker:lld -windows-sdk-root:"$sdk" \
+    -extra-linker-flags:"$link" -out:"$out/rico16.exe" $flags -collection:rico16=source
+  root="$(odin root)"
+  cp "$root/vendor/sdl3/SDL3.dll" "$root/vendor/lua/5.4/windows/lua54.dll" "$out/"
+  echo "built $out/rico16.exe"
+  exit 0
+fi
+
+mkdir -p "$out"
 case "$os" in
   Linux)
     odin build source/console -out:"$out/rico16" $flags -collection:rico16=source
-    # odin links with rpath $ORIGIN, so a libSDL3 next to the binary wins.
-    # keep a copy there so exported games can carry it.
     lib="$(ldd "$out/rico16" | awk '/libSDL3/ {print $3}')"
-    # (after the first build ldd already finds that copy, so skip it then)
     if [ -f "$lib" ] && [ "$(realpath "$lib")" != "$(realpath "$out")/$(basename "$lib")" ]; then
       cp -L "$lib" "$out/"
     fi
     ;;
   MINGW*|MSYS*|CYGWIN*)
-    # no terminal window behind a release build (or an exported game)
     if [ "$mode" = release ]; then flags="$flags -subsystem:windows"; fi
-    # the exe's own icon (explorer, shortcuts, pinned taskbar), if there's an icon.ico
     if [ -f assets/icon/icon.ico ]; then
       printf '1 ICON "%s"\n' "$(cygpath -m "$PWD/assets/icon/icon.ico")" > "$out/rico16.rc"
       flags="$flags -resource:$out/rico16.rc"

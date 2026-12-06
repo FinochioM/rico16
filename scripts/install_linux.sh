@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# puts rico16 in your app menu and on the desktop, with its icon.
-# usage: bash install_linux.sh [folder with the rico16 binary]
-# (no folder = the folder this script is in)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 dir="$(cd "${1:-$here}" && pwd)"
