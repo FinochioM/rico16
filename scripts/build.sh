@@ -21,14 +21,21 @@ if [ "$target" = windows ] && [ "$os" = Linux ]; then
   if [ ! -d "$sdk/crt/lib/x86_64" ] || [ ! -d "$sdk/sdk/lib/um/x86_64" ]; then
     echo "no Windows SDK in $sdk (xwin --accept-license splat --output $sdk)"; exit 1
   fi
-  link="/LIBPATH:$sdk/crt/lib/x86_64 /LIBPATH:$sdk/sdk/lib/um/x86_64 /LIBPATH:$sdk/sdk/lib/ucrt/x86_64"
+  libs="$PWD/build/winsdk"
+  if [ ! -d "$libs" ]; then
+    for d in crt/lib/x86_64 sdk/lib/um/x86_64 sdk/lib/ucrt/x86_64; do
+      mkdir -p "$libs/$d"
+      find "$sdk/$d" -maxdepth 1 -xtype f -exec ln -sf -t "$libs/$d" {} +
+    done
+  fi
+  link="/LIBPATH:$libs/crt/lib/x86_64 /LIBPATH:$libs/sdk/lib/um/x86_64 /LIBPATH:$libs/sdk/lib/ucrt/x86_64"
   if [ "$mode" = release ]; then link="$link /subsystem:windows"; fi
   if [ -f assets/icon/icon.ico ]; then
     printf '1 ICON "%s"\n' "$PWD/assets/icon/icon.ico" > "$out/rico16.rc"
     llvm-rc -no-preprocess /fo "$out/rico16.res" "$out/rico16.rc"
     link="$link $PWD/$out/rico16.res"
   fi
-  odin build source/console -target:windows_amd64 -linker:lld -windows-sdk-root:"$sdk" \
+  odin build source/console -target:windows_amd64 -linker:lld -windows-sdk-root:"$libs" \
     -extra-linker-flags:"$link" -out:"$out/rico16.exe" $flags -collection:rico16=source
   root="$(odin root)"
   cp "$root/vendor/sdl3/SDL3.dll" "$root/vendor/lua/5.4/windows/lua54.dll" "$out/"
