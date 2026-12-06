@@ -3,7 +3,7 @@ package rico
 Button :: enum u8 {
 	Left, Right, Up, Down,
 	A, B, X, Y,
-	L, R, Start,
+	L, R, Start, Select,
 }
 
 Buttons :: bit_set[Button; u16]

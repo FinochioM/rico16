@@ -193,6 +193,7 @@ pad :: proc(player: int) -> platform.Pad_State {
 		if keys[sdl.Scancode.Q] {s+= {.L}}
 		if keys[sdl.Scancode.W] {s+= {.R}}
 		if keys[sdl.Scancode.RETURN] {s+= {.Start}}
+		if keys[sdl.Scancode.RSHIFT] {s+= {.Select}}
 	}
 
 	gp := gamepads[player]
@@ -212,6 +213,7 @@ pad :: proc(player: int) -> platform.Pad_State {
 	if sdl.GetGamepadButton(gp, .LEFT_SHOULDER) {s += {.L}}
 	if sdl.GetGamepadButton(gp, .RIGHT_SHOULDER) {s += {.R}}
 	if sdl.GetGamepadButton(gp, .START) {s += {.Start}}
+	if sdl.GetGamepadButton(gp, .BACK) {s += {.Select}}
 
 	lx := sdl.GetGamepadAxis(gp, .LEFTX)
 	ly := sdl.GetGamepadAxis(gp, .LEFTY)

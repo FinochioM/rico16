@@ -18,7 +18,7 @@
 
 <main class="wrap">
 <h1>RICO-16</h1>
-<p class="muted">v0.1 &middot; this page is for v0.1, things will change</p>
+<p class="muted">v0.2 &middot; this page is for v0.2, things will change</p>
 
 <ul class="toc">
   <li><a href="#welcome">Welcome</a></li>
@@ -79,7 +79,7 @@ end</pre>
 <tr><td>COLOURS</td><td>16 palettes of 16 colours, any 24-bit RGB. Every sprite picks its own palette.</td></tr>
 <tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale. The sheet is 256x512 pixels.</td></tr>
 <tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
-<tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start. Keyboard is player 1, gamepads work too.</td></tr>
+<tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start, select. Keyboard is player 1, gamepads work too.</td></tr>
 <tr><td>CODE</td><td>Lua 5.4, 16,384 tokens.</td></tr>
 <tr><td>CART</td><td>64 KB compressed, saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
 <tr><td>SPEED</td><td>60 fps.</td></tr>
@@ -170,17 +170,19 @@ end</pre>
 <tr><td>8</td><td>L</td><td><kbd>q</kbd></td><td>left shoulder</td></tr>
 <tr><td>9</td><td>R</td><td><kbd>w</kbd></td><td>right shoulder</td></tr>
 <tr><td>10</td><td>start</td><td><kbd>enter</kbd></td><td>start</td></tr>
+<tr><td>11</td><td>select</td><td><kbd>right shift</kbd></td><td>back / select / view</td></tr>
 </table>
 <p>The face buttons go by position like on a SNES pad, so A is on the right. Up to 4 gamepads, the first one is also player 1.</p>
 
 <h2 id="hotkeys">Hotkeys</h2>
 <table>
 <tr><th>Key</th><th>What it does</th></tr>
-<tr><td><kbd>esc</kbd></td><td>Shell &harr; editors. While a cart runs: stop it and go back.</td></tr>
+<tr><td><kbd>esc</kbd></td><td>Shell &harr; editors. While a cart runs: stop it and go back, even if it's stuck in a loop.</td></tr>
 <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>Code, sprite, map editor (works from the shell and while running too).</td></tr>
 <tr><td><kbd>ctrl+1</kbd> <kbd>ctrl+2</kbd> <kbd>ctrl+3</kbd></td><td>Same, inside the editors.</td></tr>
 <tr><td><kbd>ctrl+r</kbd></td><td>Run the cart.</td></tr>
 <tr><td><kbd>ctrl+s</kbd></td><td>Save the cart.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo in the code, sprite and map editors.</td></tr>
 <tr><td><kbd>tab</kbd> while running</td><td>Try the cart in the next screen mode. Not saved.</td></tr>
 </table>
 
@@ -236,7 +238,8 @@ end</pre>
 
 <h2 id="startup">Startup options</h2>
 <pre>rico16              <span class="muted">-- boot into the shell</span>
-rico16 mygame.r16   <span class="muted">-- load a cart and run it</span></pre>
+rico16 mygame.r16   <span class="muted">-- load a cart and run it</span>
+rico16 --version    <span class="muted">-- print the version</span></pre>
 <p>An exported game is a copy of rico16 with the cart inside, it just plays the cart.</p>
 
 <h2 id="license">License</h2>

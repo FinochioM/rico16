@@ -6,6 +6,7 @@ boot screen with a poorly made animation and logo.
 escape key stops any cart that's stuck in a loop.
 undo & redo on sprite and map editors.
 `package.sh web` zips for itch.
+select button (full snes pad)
 
 ## 0.1
 shell.

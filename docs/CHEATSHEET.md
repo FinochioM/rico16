@@ -1,4 +1,4 @@
-# RICO-16 cheatsheet (v0.1)
+# RICO-16 cheatsheet (v0.2)
 
 Full docs: https://rico16.com/learn
 
@@ -64,6 +64,7 @@ Shapes and text use palette 0, sprites use their own.
 | 6 7 | X Y | s a |
 | 8 9 | L R | q w |
 | 10 | start | enter |
+| 11 | select | right shift |
 
 ## shell
 
@@ -77,4 +78,5 @@ Shapes and text use palette 0, sprites use their own.
 | esc | shell / editors, stops a running cart |
 | F1 F2 F3 | code, sprite, map editor |
 | ctrl+r / ctrl+s | run / save |
+| ctrl+z / ctrl+y | undo / redo (code, sprite, map) |
 | tab (running) | try the next screen mode |
