@@ -869,8 +869,7 @@ async function cartPage(request, env, slug) {
   if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit">Edit</a>`
   const body = `<h1>${escapeHtml(cart.title)}</h1>
 <p class="muted">by ${escapeHtml(cart.creator)} ${status}</p>
-<div class="monitor ph">
-<span class="ph-label">monitor.png</span>
+<div class="monitor">
 <iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
 </div>
 <p class="buttons-left">
@@ -979,7 +978,7 @@ function tabLink(tab, current, q) {
 function cartCard(cart) {
   const plays = cart.plays === 1 ? "1 play" : cart.plays + " plays"
   return `<a class="card-cart" href="/c/${cart.slug}">
-<span class="cart-frame ph"><span class="ph-label">cart_frame.png</span><img src="/c/${cart.slug}.r16.png?v=${cart.updated}" alt="" width="256" height="256" loading="lazy"></span>
+<span class="cart-frame"><img src="/c/${cart.slug}.r16.png?v=${cart.updated}" alt="" width="256" height="256" loading="lazy"></span>
 <b>${escapeHtml(cart.title)}</b>
 <span class="muted">by ${escapeHtml(cart.creator)} &middot; ${plays}</span>
 </a>`
@@ -1043,7 +1042,7 @@ async function homePage(request, env) {
   if (rows.results.length > PAGE_SIZE) pager += `<a class="btn alt" href="${base}&page=${pageNumber + 1}">More</a>`
 
   const body = `<div class="hero">
-<div class="title-logo ph"><span class="ph-label">title_logo.png</span></div>
+<div class="title-logo"></div>
 <p>RICO-16, the spiritual successor to PICO-8</p>
 <p class="muted">a fantasy console for Linux and Windows. make small games in Lua with SNES-era limits and export them for desktop or the web.</p>
 <p class="muted">share your game here and anyone can play it in the browser.</p>
