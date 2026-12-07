@@ -16,6 +16,12 @@
       "name": "EMAIL"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "CARTS",
+      "bucket_name": "rico16-carts"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

@@ -7,6 +7,10 @@ const FORGOT_TRIES = 5
 const FORGOT_WINDOW = 60 * 60
 const RESET_MINUTES = 60
 
+const UPLOADS_PER_DAY = 10
+const MAX_CART_BYTES = 512 * 1024
+const LICENCES = ["All rights reserved", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 4.0", "CC0", "MIT"]
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -29,6 +33,16 @@ export default {
     if (path === "/forgot" && method === "POST") return forgotPost(request, env)
     if (path === "/reset" && method === "GET") return resetPage(request, env)
     if (path === "/reset" && method === "POST") return resetPost(request, env)
+
+    if (path === "/upload" && method === "GET") return uploadPage(request, env)
+    if (path === "/upload" && method === "POST") return uploadPost(request, env)
+
+    const cartFile = path.match(/^\/c\/([a-z0-9-]+)\.r16\.png$/)
+    if (cartFile && method === "GET") return cartFilePage(request, env, cartFile[1])
+    const cartMatch = path.match(/^\/c\/([a-z0-9-]+)$/)
+    if (cartMatch && method === "GET") return cartPage(request, env, cartMatch[1])
+
+
     if (path === "/auth/github" && method === "GET") return githubStart(request, env)
     if (path === "/auth/github/callback" && method === "GET") return githubCallback(request, env)
 
@@ -172,7 +186,7 @@ function redirect(to) {
 function page(title, user, body, status = 200) {
   let account = `<a href="/login">Log in</a><a href="/register">Register</a>`
   if (user) {
-    account = `<a href="/settings">${escapeHtml(user.name)}</a>`
+    account = `<a href="/upload">Upload</a><a href="/settings">${escapeHtml(user.name)}</a>`
   }
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -199,7 +213,7 @@ ${body}
     status: status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'",
       "Cache-Control": "no-store"
     }
   })
@@ -411,7 +425,13 @@ async function deletePost(request, env) {
     return page("Settings", user, settingsBody(user, "", "Wrong password."), 401)
   }
 
+  const carts = await env.DB.prepare("SELECT file_key FROM carts WHERE user_id = ?").bind(user.id).all()
+  for (const cart of carts.results) {
+    await env.CARTS.delete(cart.file_key)
+  }
+
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM carts WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id)
   ])
@@ -641,4 +661,176 @@ async function resetPost(request, env) {
   ])
 
   return startSession(env, reset.user_id, "/settings?done=password")
+}
+
+function licenceOptions(selected) {
+  let out = ""
+  for (const licence of LICENCES) {
+    const mark = licence === selected ? " selected" : ""
+    out += `<option${mark}>${escapeHtml(licence)}</option>`
+  }
+  return out
+}
+
+function uploadForm(env, fields, error) {
+  const wip = fields.status === "wip" ? " checked" : ""
+  return `<h1>Upload a cart</h1>
+${errorLine(error)}
+<p class="muted">Save your game as a .r16.png in RICO-16 and upload that file. The picture on it is what people see in the list.</p>
+<form class="form" method="post" action="/upload" enctype="multipart/form-data">
+<label>Cart file (.r16.png)<input name="file" type="file" accept=".png,image/png" required></label>
+<label>Title<input name="title" value="${escapeHtml(fields.title)}" required maxlength="40"></label>
+<label>Description<textarea name="description" rows="6" maxlength="2000">${escapeHtml(fields.description)}</textarea></label>
+<label>Tags, up to 5, split by commas<input name="tags" value="${escapeHtml(fields.tags)}" maxlength="120" placeholder="platformer, puzzle"></label>
+<label class="check"><input name="status" type="checkbox" value="wip"${wip}> Work in progress</label>
+<label>Licence<select name="licence">${licenceOptions(fields.licence)}</select></label>
+<p class="muted">Your game stays yours: the code, the art, the sound, all of it. Uploading only lets rico16.com host it, show it and run it in the browser. Pick an open licence only if you want others to reuse it.</p>
+<div class="cf-turnstile" data-sitekey="${escapeHtml(env.TURNSTILE_SITE_KEY)}" data-theme="dark"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<button class="btn" type="submit">Upload</button>
+</form>`
+}
+
+async function uploadPage(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const fields = { title: "", description: "", tags: "", status: "finished", licence: LICENCES[0] }
+  return page("Upload", user, uploadForm(env, fields, ""))
+}
+
+function cleanTags(text) {
+  const tags = []
+  for (const part of text.toLowerCase().split(",")) {
+    const tag = part.trim().replace(/[^a-z0-9 -]/g, "").replace(/ +/g, "-").slice(0, 20)
+    if (tag !== "" && !tags.includes(tag)) tags.push(tag)
+  }
+  return tags.slice(0, 5)
+}
+
+function looksLikeCart(bytes) {
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10]
+  if (bytes.length < 33) return false
+  for (let i = 0; i < 8; i++) {
+    if (bytes[i] !== signature[i]) return false
+  }
+  if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== "IHDR") return false
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return view.getUint32(16) === 256 && view.getUint32(20) === 256 && bytes[24] === 8 && bytes[25] === 6
+}
+
+async function freeSlug(env, title) {
+  let base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40)
+  if (base === "") base = "cart"
+  let slug = base
+  for (let i = 2; i < 100; i++) {
+    const taken = await env.DB.prepare("SELECT id FROM carts WHERE slug = ?").bind(slug).first()
+    if (!taken) return slug
+    slug = base + "-" + i
+  }
+  return base + "-" + randomHex(3)
+}
+
+async function uploadPost(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const form = await request.formData()
+  const file = form.get("file")
+  const fields = {
+    title: String(form.get("title") || "").trim(),
+    description: String(form.get("description") || "").trim(),
+    tags: String(form.get("tags") || ""),
+    status: form.get("status") === "wip" ? "wip" : "finished",
+    licence: String(form.get("licence") || "")
+  }
+
+  let error = ""
+  if (fields.title === "" || fields.title.length > 40) error = "Titles are 1 to 40 characters."
+  else if (fields.description.length > 2000) error = "Descriptions are up to 2000 characters."
+  else if (!LICENCES.includes(fields.licence)) error = "Pick a licence from the list."
+  else if (!file || typeof file === "string") error = "Pick a .r16.png file."
+  else if (file.size > MAX_CART_BYTES) error = "That file is too big for a cart."
+  if (error !== "") return page("Upload", user, uploadForm(env, fields, error), 400)
+
+  const key = "upload:" + user.id
+  if (await tooManyTries(env, key, UPLOADS_PER_DAY)) {
+    return page("Upload", user, uploadForm(env, fields, "That's 10 uploads today. Try again tomorrow."), 429)
+  }
+  if (!await passedBotCheck(request, env, form)) {
+    return page("Upload", user, uploadForm(env, fields, "The bot check failed. Try again."), 400)
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (!looksLikeCart(bytes)) {
+    return page("Upload", user, uploadForm(env, fields, "That isn't a .r16.png cart. Save it from RICO-16 with save name.r16.png."), 400)
+  }
+
+  await addTry(env, key, 24 * 60 * 60)
+
+  const slug = await freeSlug(env, fields.title)
+  const fileKey = "carts/" + slug + "-" + randomHex(4) + ".r16.png"
+  await env.CARTS.put(fileKey, bytes, { httpMetadata: { contentType: "image/png" } })
+
+  const t = now()
+  await env.DB.prepare(
+    "INSERT INTO carts (slug, user_id, title, description, tags, status, licence, file_key, bytes, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(slug, user.id, fields.title, fields.description, cleanTags(fields.tags).join(","), fields.status, fields.licence, fileKey, bytes.length, t, t).run()
+
+  return redirect("/c/" + slug)
+}
+
+async function findCart(env, slug) {
+  return await env.DB.prepare(
+    "SELECT carts.*, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE carts.slug = ? AND carts.hidden = 0"
+  ).bind(slug).first()
+}
+
+async function cartFilePage(request, env, slug) {
+  const cart = await findCart(env, slug)
+  if (!cart) return new Response("Not found", { status: 404 })
+  const object = await env.CARTS.get(cart.file_key)
+  if (!object) return new Response("Not found", { status: 404 })
+
+  const headers = {
+    "Content-Type": "image/png",
+    "Cache-Control": "public, max-age=300",
+    "X-Content-Type-Options": "nosniff"
+  }
+  if (new URL(request.url).searchParams.has("download")) {
+    headers["Content-Disposition"] = `attachment; filename="${cart.slug}.r16.png"`
+  }
+  return new Response(object.body, { headers: headers })
+}
+
+function notFound(user) {
+  const body = `<h1>Not found</h1>
+<p>There's no cart here. <a href="/">Back home</a></p>`
+  return page("Not found", user, body, 404)
+}
+
+async function cartPage(request, env, slug) {
+  const user = await currentUser(request, env)
+  const cart = await findCart(env, slug)
+  if (!cart) return notFound(user)
+
+  let tags = ""
+  for (const tag of cart.tags.split(",")) {
+    if (tag !== "") tags += `<span class="pill">${escapeHtml(tag)}</span>`
+  }
+  let status = ""
+  if (cart.status === "wip") status = `<span class="pill">work in progress</span>`
+
+  const file = `/c/${cart.slug}.r16.png`
+  const body = `<h1>${escapeHtml(cart.title)}</h1>
+<p class="muted">by ${escapeHtml(cart.creator)} ${status}</p>
+<div class="monitor ph">
+<span class="ph-label">monitor.png</span>
+<iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
+</div>
+<p class="buttons-left">
+<a class="btn" href="${file}?download">Download .r16.png</a>
+</p>
+<div class="description">${escapeHtml(cart.description)}</div>
+<p>${tags}</p>
+<p class="muted">Licence: ${escapeHtml(cart.licence)}</p>`
+  return page(cart.title, user, body)
 }

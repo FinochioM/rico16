@@ -110,3 +110,16 @@ button.btn { border: 0; cursor: pointer; font: inherit; font-weight: bold; }
 
 .notice { color: var(--c9); }
 .btn.danger { background: var(--c11); color: var(--c5); }
+
+
+.form textarea, .form select {
+  font: inherit; color: var(--c5); background: var(--c1);
+  border: 2px solid var(--c2); padding: 6px 8px;
+}
+.form label.check { flex-direction: row; align-items: center; gap: 8px; }
+.ph { border: 2px dashed var(--c12); position: relative; }
+.ph-label { position: absolute; top: 4px; left: 8px; color: var(--c12); font-size: 12px; }
+.monitor { width: 560px; max-width: 100%; padding: 32px 24px 24px; margin: 20px 0; }
+.screen { display: block; width: 512px; height: 448px; max-width: 100%; border: 0; background: #000; }
+.description { white-space: pre-wrap; margin: 16px 0; }
+.buttons-left { display: flex; gap: 12px; flex-wrap: wrap; }
