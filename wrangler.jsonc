@@ -6,6 +6,9 @@
     "directory": "./site",
     "binding": "ASSETS"
   },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGkT6RlJBGjzCDbh"
+  },
   "d1_databases": [
     {
       "binding": "DB",

@@ -17,3 +17,4 @@ Thumbs.db
 *_export/
 .wrangler/
 node_modules/
+.dev.vars

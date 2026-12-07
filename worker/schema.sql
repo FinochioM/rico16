@@ -21,3 +21,10 @@ CREATE TABLE sessions (
 );
 
 CREATE INDEX sessions_user ON sessions(user_id);
+
+
+CREATE TABLE tries (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
+);
