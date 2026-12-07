@@ -21,6 +21,9 @@ const TABS = [
 
 const LICENCES = ["All rights reserved", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 4.0", "CC0", "MIT"]
 
+const COMMENTS_PER_HOUR = 20
+const MIN_RATINGS = 3
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -63,6 +66,15 @@ export default {
     const playMatch = path.match(/^\/c\/([a-z0-9-]+)\/play$/)
     if (playMatch && method === "POST") return playPost(request, env, playMatch[1])
 
+    const rateMatch = path.match(/^\/c\/([a-z0-9-]+)\/rate$/)
+    if (rateMatch && method === "POST") return ratePost(request, env, rateMatch[1])
+    const commentMatch = path.match(/^\/c\/([a-z0-9-]+)\/comment$/)
+    if (commentMatch && method === "POST") return commentPost(request, env, commentMatch[1])
+    const commentDelete = path.match(/^\/comments\/(\d+)\/delete$/)
+    if (commentDelete && method === "POST") return deleteCommentPost(request, env, Number(commentDelete[1]))
+    const userMatch = path.match(/^\/u\/([a-z0-9_]+)$/)
+    if (userMatch && method === "GET") return userPage(request, env, userMatch[1])
+    if (path === "/settings/profile" && method === "POST") return profilePost(request, env)
 
     if (path === "/auth/github" && method === "GET") return githubStart(request, env)
     if (path === "/auth/github/callback" && method === "GET") return githubCallback(request, env)
@@ -180,7 +192,7 @@ async function currentUser(request, env) {
   if (token === "") return null
   const tokenHash = await sha256Hex(token)
   return await env.DB.prepare(
-    "SELECT users.id, users.name, users.email, users.role, users.github_id, users.pass_hash IS NOT NULL AS has_password FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires > ? AND users.banned = 0"
+    "SELECT users.id, users.name, users.email, users.role, users.bio, users.github_id, users.pass_hash IS NOT NULL AS has_password FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires > ? AND users.banned = 0"
   ).bind(tokenHash, now()).first()
 }
 
@@ -376,6 +388,13 @@ ${top}
 <button class="btn alt" type="submit">Log out</button>
 </form>
 
+<h2>Profile</h2>
+<p class="muted">Your page: <a href="/u/${user.name}">rico16.com/u/${user.name}</a></p>
+<form class="form" method="post" action="/settings/profile">
+<label>About you<textarea name="bio" rows="4" maxlength="300">${escapeHtml(user.bio)}</textarea></label>
+<button class="btn" type="submit">Save profile</button>
+</form>
+
 <h2>GitHub</h2>
 ${github}
 
@@ -404,6 +423,7 @@ async function settingsPage(request, env) {
   if (done === "github") notice = "GitHub connected."
 
   if (done === "deleted") notice = "Cart deleted."
+  if (done === "profile") notice = "Profile saved."
   return page("Settings", user, settingsBody(user, notice, ""))
 }
 
@@ -449,12 +469,22 @@ async function deletePost(request, env) {
     return page("Settings", user, settingsBody(user, "", "Wrong password."), 401)
   }
 
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM ratings WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("UPDATE carts SET rating_sum = (SELECT COALESCE(SUM(stars), 0) FROM ratings WHERE cart_id = carts.id), rating_count = (SELECT COUNT(*) FROM ratings WHERE cart_id = carts.id)")
+  ])
+
+
   const carts = await env.DB.prepare("SELECT file_key FROM carts WHERE user_id = ?").bind(user.id).all()
   for (const cart of carts.results) {
     await env.CARTS.delete(cart.file_key)
   }
 
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM comments WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
+    env.DB.prepare("DELETE FROM ratings WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
+    env.DB.prepare("DELETE FROM plays WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
     env.DB.prepare("DELETE FROM carts WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id)
@@ -868,7 +898,7 @@ async function cartPage(request, env, slug) {
   let edit = ""
   if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit">Edit</a>`
   const body = `<h1>${escapeHtml(cart.title)}</h1>
-<p class="muted">by ${escapeHtml(cart.creator)} ${status}</p>
+<p class="muted">by <a href="/u/${cart.creator}">${escapeHtml(cart.creator)}</a> ${status}</p>
 <div class="monitor">
 <iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
 </div>
@@ -878,7 +908,9 @@ ${edit}
 </p>
 <div class="description">${escapeHtml(cart.description)}</div>
 <p>${tags}</p>
-<p class="muted">Licence: ${escapeHtml(cart.licence)}</p>`
+<p class="muted">Licence: ${escapeHtml(cart.licence)}</p>
+${await ratingBlock(env, user, cart)}
+${await commentsBlock(env, user, cart, "")}`
   return page(cart.title, user, body)
 }
 
@@ -960,7 +992,12 @@ async function deleteCartPost(request, env, slug) {
   }
 
   await env.CARTS.delete(cart.file_key)
-  await env.DB.prepare("DELETE FROM carts WHERE id = ?").bind(cart.id).run()
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM comments WHERE cart_id = ?").bind(cart.id),
+    env.DB.prepare("DELETE FROM ratings WHERE cart_id = ?").bind(cart.id),
+    env.DB.prepare("DELETE FROM plays WHERE cart_id = ?").bind(cart.id),
+    env.DB.prepare("DELETE FROM carts WHERE id = ?").bind(cart.id)
+  ])
   return redirect("/settings?done=deleted")
 }
 
@@ -975,8 +1012,15 @@ function tabLink(tab, current, q) {
   return `<a${mark} href="${href}">${tab[1]}</a>`
 }
 
+function ratingText(cart) {
+  if (cart.rating_count < MIN_RATINGS) return ""
+  return (cart.rating_sum / cart.rating_count).toFixed(1) + " / 5"
+}
+
 function cartCard(cart) {
-  const plays = cart.plays === 1 ? "1 play" : cart.plays + " plays"
+  let plays = cart.plays === 1 ? "1 play" : cart.plays + " plays"
+  const rating = ratingText(cart)
+  if (rating !== "") plays += " &middot; " + rating
   return `<a class="card-cart" href="/c/${cart.slug}">
 <span class="cart-frame"><img src="/c/${cart.slug}.r16.png?v=${cart.updated}" alt="" width="256" height="256" loading="lazy"></span>
 <b>${escapeHtml(cart.title)}</b>
@@ -1021,7 +1065,7 @@ async function homePage(request, env) {
   binds.push(PAGE_SIZE + 1, (pageNumber - 1) * PAGE_SIZE)
 
   const rows = await env.DB.prepare(
-    `SELECT carts.slug, carts.title, carts.plays, carts.updated, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`
+    `SELECT carts.slug, carts.title, carts.plays, carts.rating_sum, carts.rating_count, carts.updated, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`
   ).bind(...binds).all()
 
   let cards = ""
@@ -1079,4 +1123,166 @@ async function playPost(request, env, slug) {
     await env.DB.prepare("UPDATE carts SET plays = plays + 1 WHERE id = ?").bind(cart.id).run()
   }
   return new Response(null, { status: 204 })
+}
+
+async function ratingBlock(env, user, cart) {
+  let summary = `<p class="muted">Not enough ratings yet.</p>`
+  if (cart.rating_count >= MIN_RATINGS) {
+    summary = `<p><b>${ratingText(cart)}</b> <span class="muted">from ${cart.rating_count} ratings</span></p>`
+  }
+  if (!user || user.id === cart.user_id) return `<h2 id="rating">Rating</h2>\n${summary}`
+
+  const mine = await env.DB.prepare("SELECT stars FROM ratings WHERE user_id = ? AND cart_id = ?").bind(user.id, cart.id).first()
+  let buttons = ""
+  for (let n = 1; n <= 5; n++) {
+    const mark = mine && mine.stars === n ? " here" : ""
+    buttons += `<button class="btn alt star${mark}" name="stars" value="${n}" type="submit">${n}</button>`
+  }
+  return `<h2 id="rating">Rating</h2>
+${summary}
+<form class="rate" method="post" action="/c/${cart.slug}/rate">
+<span class="muted">Your rating:</span> ${buttons}
+</form>`
+}
+
+async function ratePost(request, env, slug) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const cart = await findCart(env, slug)
+  if (!cart) return notFound(user)
+  if (cart.user_id === user.id) return redirect("/c/" + slug)
+
+  const form = await request.formData()
+  const stars = parseInt(String(form.get("stars") || ""), 10)
+  if (!(stars >= 1 && stars <= 5)) return redirect("/c/" + slug)
+
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO ratings (user_id, cart_id, stars, created) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, cart_id) DO UPDATE SET stars = excluded.stars"
+    ).bind(user.id, cart.id, stars, now()),
+    env.DB.prepare(
+      "UPDATE carts SET rating_sum = (SELECT COALESCE(SUM(stars), 0) FROM ratings WHERE cart_id = ?1), rating_count = (SELECT COUNT(*) FROM ratings WHERE cart_id = ?1) WHERE id = ?1"
+    ).bind(cart.id)
+  ])
+  return redirect("/c/" + slug + "#rating")
+}
+
+function dateText(seconds) {
+  return new Date(seconds * 1000).toISOString().slice(0, 10)
+}
+
+async function commentsBlock(env, user, cart, error) {
+  const rows = await env.DB.prepare(
+    "SELECT comments.id, comments.body, comments.created, comments.user_id, users.name, ratings.stars FROM comments JOIN users ON users.id = comments.user_id LEFT JOIN ratings ON ratings.user_id = comments.user_id AND ratings.cart_id = comments.cart_id WHERE comments.cart_id = ? AND comments.hidden = 0 ORDER BY comments.created DESC LIMIT 200"
+  ).bind(cart.id).all()
+
+  let list = ""
+  for (const c of rows.results) {
+    let stars = ""
+    if (c.stars !== null) stars = ` &middot; rated ${c.stars} / 5`
+    let remove = ""
+    if (user && (user.id === c.user_id || user.id === cart.user_id)) {
+      remove = `<form class="inline" method="post" action="/comments/${c.id}/delete"><button class="link" type="submit">delete</button></form>`
+    }
+    list += `<div class="comment">
+<p class="muted"><a href="/u/${c.name}">${escapeHtml(c.name)}</a> &middot; ${dateText(c.created)}${stars} ${remove}</p>
+<div class="description">${escapeHtml(c.body)}</div>
+</div>`
+  }
+  if (list === "") list = `<p class="muted">No comments yet.</p>`
+
+  let form = `<p class="muted"><a href="/login">Log in</a> to comment.</p>`
+  if (user) {
+    form = `${errorLine(error)}
+<form class="form" method="post" action="/c/${cart.slug}/comment">
+<label>Comment or review<textarea name="body" rows="4" required maxlength="2000"></textarea></label>
+<button class="btn" type="submit">Post</button>
+</form>`
+  }
+
+  return `<h2 id="comments">Comments</h2>
+${form}
+${list}`
+}
+
+async function commentPost(request, env, slug) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const cart = await findCart(env, slug)
+  if (!cart) return notFound(user)
+
+  const form = await request.formData()
+  const body = String(form.get("body") || "").trim()
+  if (body === "" || body.length > 2000) return redirect("/c/" + slug + "#comments")
+
+  const key = "comment:" + user.id
+  if (await tooManyTries(env, key, COMMENTS_PER_HOUR)) {
+    return redirect("/c/" + slug + "#comments")
+  }
+  await addTry(env, key, 60 * 60)
+
+  await env.DB.prepare("INSERT INTO comments (cart_id, user_id, body, created) VALUES (?, ?, ?, ?)").bind(cart.id, user.id, body, now()).run()
+  return redirect("/c/" + slug + "#comments")
+}
+
+async function deleteCommentPost(request, env, id) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const row = await env.DB.prepare(
+    "SELECT comments.id, comments.user_id, carts.slug, carts.user_id AS owner FROM comments JOIN carts ON carts.id = comments.cart_id WHERE comments.id = ?"
+  ).bind(id).first()
+  if (!row) return notFound(user)
+  if (row.user_id !== user.id && row.owner !== user.id) return notFound(user)
+
+  await env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(id).run()
+  return redirect("/c/" + row.slug + "#comments")
+}
+
+async function userPage(request, env, name) {
+  const user = await currentUser(request, env)
+  const creator = await env.DB.prepare("SELECT id, name, bio, created FROM users WHERE name = ? AND banned = 0").bind(name).first()
+  if (!creator) return notFound(user)
+
+  const rows = await env.DB.prepare(
+    "SELECT carts.slug, carts.title, carts.plays, carts.rating_sum, carts.rating_count, carts.updated, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE carts.user_id = ? AND carts.hidden = 0 ORDER BY carts.created DESC"
+  ).bind(creator.id).all()
+
+  let cards = ""
+  let plays = 0
+  let sum = 0
+  let count = 0
+  for (const cart of rows.results) {
+    cards += cartCard(cart)
+    plays += cart.plays
+    sum += cart.rating_sum
+    count += cart.rating_count
+  }
+  if (cards === "") cards = `<p class="muted">No carts yet.</p>`
+  const cartCount = rows.results.length === 1 ? "1 cart" : rows.results.length + " carts"
+
+  let rating = ""
+  if (count >= MIN_RATINGS) rating = ` &middot; ${(sum / count).toFixed(1)} / 5 average`
+
+  const body = `<div class="banner ph"><span class="ph-label">banner_default.png</span></div>
+<div class="creator">
+<div class="avatar ph"><span class="ph-label">avatar</span></div>
+<div>
+<h1>${escapeHtml(creator.name)}</h1>
+<p class="muted">${cartCount} &middot; ${plays} plays${rating} &middot; joined ${dateText(creator.created)}</p>
+</div>
+</div>
+<div class="description">${escapeHtml(creator.bio)}</div>
+<div class="cart-grid">
+${cards}
+</div>`
+  return page(creator.name, user, body)
+}
+
+async function profilePost(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const form = await request.formData()
+  const bio = String(form.get("bio") || "").trim().slice(0, 300)
+  await env.DB.prepare("UPDATE users SET bio = ? WHERE id = ?").bind(bio, user.id).run()
+  return redirect("/settings?done=profile")
 }

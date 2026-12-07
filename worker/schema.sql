@@ -67,3 +67,24 @@ CREATE TABLE plays (
   visitor TEXT NOT NULL,
   PRIMARY KEY (cart_id, day, visitor)
 );
+
+
+CREATE TABLE ratings (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (user_id, cart_id)
+);
+
+CREATE TABLE comments (
+  id INTEGER PRIMARY KEY,
+  cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  edited INTEGER,
+  hidden INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX comments_cart ON comments(cart_id);
