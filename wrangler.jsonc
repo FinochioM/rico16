@@ -7,8 +7,15 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGkT6RlJBGjzCDbh"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGkT6RlJBGjzCDbh",
+    "GITHUB_CLIENT_ID": "Ov23lipUnswiHgfT7om3",
+    "MAIL_FROM": "noreply@rico16.com"
   },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

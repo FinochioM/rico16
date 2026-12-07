@@ -28,3 +28,10 @@ CREATE TABLE tries (
   count INTEGER NOT NULL,
   reset_at INTEGER NOT NULL
 );
+
+
+CREATE TABLE resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);

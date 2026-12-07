@@ -3,6 +3,9 @@ const PBKDF2_ITERATIONS = 100000
 const NAME_RE = /^[a-z0-9_]{3,20}$/
 const LOGIN_TRIES = 10
 const LOGIN_WINDOW = 15 * 60
+const FORGOT_TRIES = 5
+const FORGOT_WINDOW = 60 * 60
+const RESET_MINUTES = 60
 
 export default {
   async fetch(request, env) {
@@ -22,6 +25,12 @@ export default {
     if (path === "/settings" && method === "GET") return settingsPage(request, env)
     if (path === "/settings/password" && method === "POST") return passwordPost(request, env)
     if (path === "/settings/delete" && method === "POST") return deletePost(request, env)
+    if (path === "/forgot" && method === "GET") return forgotPage(request, env)
+    if (path === "/forgot" && method === "POST") return forgotPost(request, env)
+    if (path === "/reset" && method === "GET") return resetPage(request, env)
+    if (path === "/reset" && method === "POST") return resetPost(request, env)
+    if (path === "/auth/github" && method === "GET") return githubStart(request, env)
+    if (path === "/auth/github/callback" && method === "GET") return githubCallback(request, env)
 
     return env.ASSETS.fetch(request)
   }
@@ -136,7 +145,7 @@ async function currentUser(request, env) {
   if (token === "") return null
   const tokenHash = await sha256Hex(token)
   return await env.DB.prepare(
-    "SELECT users.id, users.name, users.email, users.role FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires > ? AND users.banned = 0"
+    "SELECT users.id, users.name, users.email, users.role, users.github_id, users.pass_hash IS NOT NULL AS has_password FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires > ? AND users.banned = 0"
   ).bind(tokenHash, now()).first()
 }
 
@@ -205,6 +214,7 @@ function registerForm(env, name, email, error) {
   return `<h1>Register</h1>
 ${errorLine(error)}
 <form class="form" method="post" action="/register">
+<p><a class="btn alt" href="/auth/github">Register with GitHub</a></p>
 <label>Name<input name="name" value="${escapeHtml(name)}" required minlength="3" maxlength="20" pattern="[a-z0-9_]+" autocomplete="username"></label>
 <label>Email<input name="email" type="email" value="${escapeHtml(email)}" required maxlength="254" autocomplete="email"></label>
 <label>Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
@@ -219,6 +229,8 @@ function loginForm(login, error) {
   return `<h1>Log in</h1>
 ${errorLine(error)}
 <form class="form" method="post" action="/login">
+<p><a class="btn alt" href="/auth/github">Log in with GitHub</a></p>
+<p class="muted"><a href="/forgot">Forgot your password?</a></p>
 <label>Name or email<input name="login" value="${escapeHtml(login)}" required maxlength="254" autocomplete="username"></label>
 <label>Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
 <button class="btn" type="submit">Log in</button>
@@ -307,6 +319,20 @@ async function logoutPost(request, env) {
 function settingsBody(user, notice, error) {
   let top = errorLine(error)
   if (notice !== "") top = `<p class="notice">${escapeHtml(notice)}</p>`
+
+  let github = `<p class="muted">Not connected.</p>
+<p><a class="btn alt" href="/auth/github">Connect GitHub</a></p>`
+  if (user.github_id !== null) github = `<p class="muted">Connected. You can log in with GitHub.</p>`
+
+  let passwordTitle = "Change password"
+  let currentField = `<label>Current password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>`
+  let deleteField = `<label>Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>`
+  if (!user.has_password) {
+    passwordTitle = "Set a password"
+    currentField = ""
+    deleteField = ""
+  }
+
   return `<h1>Settings</h1>
 ${top}
 <p>Logged in as <b>${escapeHtml(user.name)}</b> (${escapeHtml(user.email)}).</p>
@@ -314,18 +340,21 @@ ${top}
 <button class="btn alt" type="submit">Log out</button>
 </form>
 
-<h2>Change password</h2>
+<h2>GitHub</h2>
+${github}
+
+<h2>${passwordTitle}</h2>
 <form class="form" method="post" action="/settings/password">
-<label>Current password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+${currentField}
 <label>New password<input name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
-<button class="btn" type="submit">Change password</button>
+<button class="btn" type="submit">${passwordTitle}</button>
 </form>
 
 <h2>Delete account</h2>
 <p class="muted">This deletes your account and everything you uploaded. It can't be undone.</p>
 <form class="form" method="post" action="/settings/delete">
 <label>Type your name to confirm<input name="confirm" required maxlength="20" autocomplete="off"></label>
-<label>Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+${deleteField}
 <button class="btn danger" type="submit">Delete my account</button>
 </form>`
 }
@@ -333,8 +362,10 @@ ${top}
 async function settingsPage(request, env) {
   const user = await currentUser(request, env)
   if (!user) return redirect("/login")
+  const done = new URL(request.url).searchParams.get("done")
   let notice = ""
-  if (new URL(request.url).searchParams.get("done") === "password") notice = "Password changed."
+  if (done === "password") notice = "Password saved."
+  if (done === "github") notice = "GitHub connected."
   return page("Settings", user, settingsBody(user, notice, ""))
 }
 
@@ -350,7 +381,7 @@ async function passwordPost(request, env) {
   }
 
   const row = await env.DB.prepare("SELECT pass_hash, pass_salt FROM users WHERE id = ?").bind(user.id).first()
-  if (!await checkPassword(row, password)) {
+  if (row.pass_hash !== null && !await checkPassword(row, password)) {
     return page("Settings", user, settingsBody(user, "", "Wrong current password."), 401)
   }
 
@@ -376,7 +407,7 @@ async function deletePost(request, env) {
   }
 
   const row = await env.DB.prepare("SELECT pass_hash, pass_salt FROM users WHERE id = ?").bind(user.id).first()
-  if (!await checkPassword(row, password)) {
+  if (row.pass_hash !== null && !await checkPassword(row, password)) {
     return page("Settings", user, settingsBody(user, "", "Wrong password."), 401)
   }
 
@@ -392,4 +423,222 @@ async function deletePost(request, env) {
       "Set-Cookie": "session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
     }
   })
+}
+
+function githubRedirectUri(request) {
+  return new URL(request.url).origin + "/auth/github/callback"
+}
+
+function githubError(user, text) {
+  const body = `<h1>GitHub</h1>
+${errorLine(text)}
+<p><a href="/login">Back to log in</a></p>`
+  return page("GitHub", user, body, 400)
+}
+
+async function githubStart(request, env) {
+  const state = randomHex(16)
+  const target = new URL("https://github.com/login/oauth/authorize")
+  target.searchParams.set("client_id", env.GITHUB_CLIENT_ID)
+  target.searchParams.set("redirect_uri", githubRedirectUri(request))
+  target.searchParams.set("scope", "user:email")
+  target.searchParams.set("state", state)
+  return new Response(null, {
+    status: 303,
+    headers: {
+      "Location": target.toString(),
+      "Set-Cookie": `github_state=${state}; Path=/auth/github; Max-Age=600; HttpOnly; Secure; SameSite=Lax`
+    }
+  })
+}
+
+async function githubFetch(url, token) {
+  const response = await fetch(url, {
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Accept": "application/vnd.github+json",
+      "User-Agent": "rico16.com"
+    }
+  })
+  if (!response.ok) return null
+  return await response.json()
+}
+
+async function freeName(env, login) {
+  let base = login.toLowerCase().replaceAll("-", "_").replace(/[^a-z0-9_]/g, "").slice(0, 20)
+  while (base.length < 3) base += "_"
+  let name = base
+  for (let i = 0; i < 20; i++) {
+    const taken = await env.DB.prepare("SELECT id FROM users WHERE name = ?").bind(name).first()
+    if (!taken) return name
+    name = base.slice(0, 15) + "_" + randomHex(2)
+  }
+  return null
+}
+
+async function githubCallback(request, env) {
+  const user = await currentUser(request, env)
+  const url = new URL(request.url)
+  const code = url.searchParams.get("code") || ""
+  const state = url.searchParams.get("state") || ""
+  const savedState = readCookie(request, "github_state")
+  if (code === "" || state === "" || !sameText(state, savedState)) {
+    return githubError(user, "GitHub login expired. Try again.")
+  }
+
+  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "rico16.com" },
+    body: JSON.stringify({
+      client_id: env.GITHUB_CLIENT_ID,
+      client_secret: env.GITHUB_CLIENT_SECRET,
+      code: code,
+      redirect_uri: githubRedirectUri(request)
+    })
+  })
+  const tokenResult = await tokenResponse.json()
+  if (!tokenResult.access_token) return githubError(user, "GitHub said no. Try again.")
+
+  const profile = await githubFetch("https://api.github.com/user", tokenResult.access_token)
+  const emails = await githubFetch("https://api.github.com/user/emails", tokenResult.access_token)
+  if (!profile || !emails) return githubError(user, "Couldn't read your GitHub account. Try again.")
+
+  let email = ""
+  for (const entry of emails) {
+    if (entry.primary && entry.verified) email = entry.email
+  }
+
+  const owner = await env.DB.prepare("SELECT id, banned FROM users WHERE github_id = ?").bind(profile.id).first()
+
+  if (user) {
+    if (owner && owner.id !== user.id) return githubError(user, "That GitHub account is connected to another RICO-16 account.")
+    await env.DB.prepare("UPDATE users SET github_id = ? WHERE id = ?").bind(profile.id, user.id).run()
+    return redirect("/settings?done=github")
+  }
+
+  if (owner) {
+    if (owner.banned !== 0) return githubError(null, "This account is banned.")
+    return startSession(env, owner.id, "/settings")
+  }
+
+  if (email === "") return githubError(null, "Your GitHub account needs a verified primary email.")
+
+  const emailTaken = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first()
+  if (emailTaken) {
+    return githubError(null, "An account already uses that email. Log in with your password, then connect GitHub in settings.")
+  }
+
+  const name = await freeName(env, profile.login)
+  if (name === null) return githubError(null, "Couldn't find a free name. Register with a password instead.")
+
+  const row = await env.DB.prepare(
+    "INSERT INTO users (name, email, github_id, created) VALUES (?, ?, ?, ?) RETURNING id"
+  ).bind(name, email, profile.id, now()).first()
+
+  return startSession(env, row.id, "/settings")
+}
+
+function forgotForm(env, email, error) {
+  return `<h1>Forgot your password</h1>
+${errorLine(error)}
+<p class="muted">Type the email of your account and we'll send you a link to pick a new password.</p>
+<form class="form" method="post" action="/forgot">
+<label>Email<input name="email" type="email" value="${escapeHtml(email)}" required maxlength="254" autocomplete="email"></label>
+<div class="cf-turnstile" data-sitekey="${escapeHtml(env.TURNSTILE_SITE_KEY)}" data-theme="dark"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<button class="btn" type="submit">Send link</button>
+</form>`
+}
+
+function resetForm(token, error) {
+  return `<h1>Pick a new password</h1>
+${errorLine(error)}
+<form class="form" method="post" action="/reset">
+<input type="hidden" name="token" value="${escapeHtml(token)}">
+<label>New password<input name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+<button class="btn" type="submit">Save password</button>
+</form>`
+}
+
+async function forgotPage(request, env) {
+  const user = await currentUser(request, env)
+  if (user) return redirect("/settings")
+  return page("Forgot your password", null, forgotForm(env, "", ""))
+}
+
+async function forgotPost(request, env) {
+  const form = await request.formData()
+  const email = String(form.get("email") || "").trim()
+
+  const key = await triesKey(request, "forgot")
+  if (await tooManyTries(env, key, FORGOT_TRIES)) {
+    return page("Forgot your password", null, forgotForm(env, email, "Too many tries. Wait an hour and try again."), 429)
+  }
+  if (!await passedBotCheck(request, env, form)) {
+    return page("Forgot your password", null, forgotForm(env, email, "The bot check failed. Try again."), 400)
+  }
+  await addTry(env, key, FORGOT_WINDOW)
+
+  const user = await env.DB.prepare("SELECT id, name, email FROM users WHERE email = ? AND banned = 0").bind(email).first()
+  if (user) {
+    const token = randomHex(32)
+    const tokenHash = await sha256Hex(token)
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM resets WHERE user_id = ?").bind(user.id),
+      env.DB.prepare("INSERT INTO resets (token_hash, user_id, expires) VALUES (?, ?, ?)").bind(tokenHash, user.id, now() + RESET_MINUTES * 60)
+    ])
+    const link = new URL(request.url).origin + "/reset?token=" + token
+    await env.EMAIL.send({
+      to: user.email,
+      from: env.MAIL_FROM,
+      subject: "Your RICO-16 password",
+      text: `Hi ${user.name},\n\nSomeone asked to reset the password of your RICO-16 account. If it was you, open this link in the next ${RESET_MINUTES} minutes to pick a new one:\n\n${link}\n\nIf it wasn't you, ignore this email and nothing changes.\n`
+    })
+  }
+
+  const body = `<h1>Check your email</h1>
+<p>If an account uses that email, we sent it a link to pick a new password. It works for ${RESET_MINUTES} minutes.</p>`
+  return page("Check your email", null, body)
+}
+
+async function findReset(env, token) {
+  if (token === "") return null
+  const tokenHash = await sha256Hex(token)
+  return await env.DB.prepare("SELECT token_hash, user_id FROM resets WHERE token_hash = ? AND expires > ?").bind(tokenHash, now()).first()
+}
+
+function resetExpired() {
+  const body = `<h1>Link expired</h1>
+<p>That link doesn't work any more. <a href="/forgot">Ask for a new one</a>.</p>`
+  return page("Link expired", null, body, 400)
+}
+
+async function resetPage(request, env) {
+  const token = new URL(request.url).searchParams.get("token") || ""
+  const reset = await findReset(env, token)
+  if (!reset) return resetExpired()
+  return page("Pick a new password", null, resetForm(token, ""))
+}
+
+async function resetPost(request, env) {
+  const form = await request.formData()
+  const token = String(form.get("token") || "")
+  const newPassword = String(form.get("new_password") || "")
+
+  const reset = await findReset(env, token)
+  if (!reset) return resetExpired()
+
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    return page("Pick a new password", null, resetForm(token, "Passwords are 8 to 128 characters."), 400)
+  }
+
+  const salt = randomHex(16)
+  const hash = await hashPassword(newPassword, salt)
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?").bind(hash, salt, reset.user_id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(reset.user_id),
+    env.DB.prepare("DELETE FROM resets WHERE user_id = ?").bind(reset.user_id)
+  ])
+
+  return startSession(env, reset.user_id, "/settings?done=password")
 }
