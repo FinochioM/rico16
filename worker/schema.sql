@@ -59,3 +59,11 @@ CREATE TABLE carts (
 
 CREATE INDEX carts_user ON carts(user_id);
 CREATE INDEX carts_created ON carts(created);
+
+
+CREATE TABLE plays (
+  cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+  day INTEGER NOT NULL,
+  visitor TEXT NOT NULL,
+  PRIMARY KEY (cart_id, day, visitor)
+);

@@ -9,6 +9,7 @@
 	canvas { display: block; width: 100%; height: 100%; outline: none; image-rendering: pixelated; }
 	#start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 	#start span { border: 2px dashed #e39a9a; color: #e39a9a; padding: 14px 18px; font: 12px monospace; }
+    #start span { background: url(/img/play_big.png) center / 96px 96px no-repeat; min-width: 96px; min-height: 96px; }
 	#msg { position: absolute; top: 45%; width: 100%; text-align: center; color: #888; font: 14px monospace; }
 </style>
 </head>
@@ -21,10 +22,11 @@
 	const canvas = document.getElementById("canvas");
 	const start = document.getElementById("start");
 	const cartPath = new URLSearchParams(location.search).get("cart") || "";
+    const cartMatch = cartPath.match(/^\/c\/([a-z0-9-]+)\.r16\.png(\?v=\d+)?$/);
 
 	canvas.addEventListener("contextmenu", e => e.preventDefault());
 
-	if (!/^\/c\/[a-z0-9-]+\.r16\.png$/.test(cartPath)) {
+	if (!cartMatch) {
 		start.remove();
 		msg.textContent = "no cart";
 	}
@@ -60,6 +62,10 @@
 
 			msg.textContent = ok ? "" : "can't load this cart";
 			canvas.focus();
+
+			if (ok) {
+				fetch("/c/" + cartMatch[1] + "/play", { method: "POST" });
+			}
 		},
 	};
 

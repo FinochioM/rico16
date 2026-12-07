@@ -9,6 +9,16 @@ const RESET_MINUTES = 60
 
 const UPLOADS_PER_DAY = 10
 const MAX_CART_BYTES = 512 * 1024
+
+const PAGE_SIZE = 24
+const TABS = [
+  ["featured", "Featured"],
+  ["new", "New"],
+  ["top", "Top rated"],
+  ["played", "Most played"],
+  ["wip", "Work in progress"]
+]
+
 const LICENCES = ["All rights reserved", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 4.0", "CC0", "MIT"]
 
 export default {
@@ -20,6 +30,8 @@ export default {
     if (method === "POST" && request.headers.get("Origin") !== url.origin) {
       return new Response("Bad origin", { status: 403 })
     }
+
+    if (path === "/" && method === "GET") return homePage(request, env)
 
     if (path === "/register" && method === "GET") return registerPage(request, env)
     if (path === "/register" && method === "POST") return registerPost(request, env)
@@ -47,6 +59,9 @@ export default {
     if (editMatch && method === "POST") return editPost(request, env, editMatch[1])
     const deleteMatch = path.match(/^\/c\/([a-z0-9-]+)\/delete$/)
     if (deleteMatch && method === "POST") return deleteCartPost(request, env, deleteMatch[1])
+
+    const playMatch = path.match(/^\/c\/([a-z0-9-]+)\/play$/)
+    if (playMatch && method === "POST") return playPost(request, env, playMatch[1])
 
 
     if (path === "/auth/github" && method === "GET") return githubStart(request, env)
@@ -208,6 +223,7 @@ function page(title, user, body, status = 200) {
 <a class="brand" href="/">RICO-16</a>
 <a href="/learn">Learn</a>
 <a href="/cheatsheet">Cheatsheet</a>
+<a href="/about">About</a>
 ${account}
 </div></nav>
 <main class="wrap">
@@ -947,4 +963,121 @@ async function deleteCartPost(request, env, slug) {
   await env.CARTS.delete(cart.file_key)
   await env.DB.prepare("DELETE FROM carts WHERE id = ?").bind(cart.id).run()
   return redirect("/settings?done=deleted")
+}
+
+function likeText(text) {
+  return "%" + text.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_") + "%"
+}
+
+function tabLink(tab, current, q) {
+  const mark = tab[0] === current ? ` class="here"` : ""
+  let href = "/?tab=" + tab[0]
+  if (q !== "") href += "&q=" + encodeURIComponent(q)
+  return `<a${mark} href="${href}">${tab[1]}</a>`
+}
+
+function cartCard(cart) {
+  const plays = cart.plays === 1 ? "1 play" : cart.plays + " plays"
+  return `<a class="card-cart" href="/c/${cart.slug}">
+<span class="cart-frame ph"><span class="ph-label">cart_frame.png</span><img src="/c/${cart.slug}.r16.png?v=${cart.updated}" alt="" width="256" height="256" loading="lazy"></span>
+<b>${escapeHtml(cart.title)}</b>
+<span class="muted">by ${escapeHtml(cart.creator)} &middot; ${plays}</span>
+</a>`
+}
+
+async function homePage(request, env) {
+  const user = await currentUser(request, env)
+  const url = new URL(request.url)
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 40)
+  let tab = url.searchParams.get("tab") || ""
+  let pageNumber = parseInt(url.searchParams.get("page") || "1", 10)
+  if (!(pageNumber >= 1)) pageNumber = 1
+
+  if (tab === "") {
+    const featured = await env.DB.prepare("SELECT id FROM carts WHERE featured = 1 AND hidden = 0 LIMIT 1").first()
+    tab = featured ? "featured" : "new"
+  }
+
+  let where = "carts.hidden = 0"
+  let order = "carts.created DESC"
+  if (tab === "featured") {
+    where += " AND carts.featured = 1"
+    order = "carts.updated DESC"
+  } else if (tab === "top") {
+    order = "(carts.rating_sum + 15.0) / (carts.rating_count + 5) DESC, carts.rating_count DESC, carts.created DESC"
+  } else if (tab === "played") {
+    order = "carts.plays DESC, carts.created DESC"
+  } else if (tab === "wip") {
+    where += " AND carts.status = 'wip'"
+  } else {
+    tab = "new"
+  }
+
+  const binds = []
+  if (q !== "") {
+    where += " AND (carts.title LIKE ? ESCAPE '\\' OR carts.tags LIKE ? ESCAPE '\\' OR users.name LIKE ? ESCAPE '\\')"
+    const like = likeText(q.toLowerCase())
+    binds.push(like, like, like)
+  }
+  binds.push(PAGE_SIZE + 1, (pageNumber - 1) * PAGE_SIZE)
+
+  const rows = await env.DB.prepare(
+    `SELECT carts.slug, carts.title, carts.plays, carts.updated, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`
+  ).bind(...binds).all()
+
+  let cards = ""
+  for (const cart of rows.results.slice(0, PAGE_SIZE)) {
+    cards += cartCard(cart)
+  }
+  if (cards === "") cards = `<p class="muted">No carts here yet.</p>`
+
+  let tabs = ""
+  for (const t of TABS) {
+    tabs += tabLink(t, tab, q)
+  }
+
+  let pager = ""
+  let base = "/?tab=" + tab
+  if (q !== "") base += "&q=" + encodeURIComponent(q)
+  if (pageNumber > 1) pager += `<a class="btn alt" href="${base}&page=${pageNumber - 1}">Newer</a>`
+  if (rows.results.length > PAGE_SIZE) pager += `<a class="btn alt" href="${base}&page=${pageNumber + 1}">More</a>`
+
+  const body = `<div class="hero">
+<div class="title-logo ph"><span class="ph-label">title_logo.png</span></div>
+<p>RICO-16, the spiritual successor to PICO-8</p>
+<p class="muted">a fantasy console for Linux and Windows. make small games in Lua with SNES-era limits and export them for desktop or the web.</p>
+<p class="muted">share your game here and anyone can play it in the browser.</p>
+<div class="buttons">
+<a class="btn" href="https://efematt.itch.io/rico16">Download</a>
+<a class="btn alt" href="/learn">Learn</a>
+<a class="btn alt" href="/upload">Upload a cart</a>
+</div>
+</div>
+
+<form class="search" method="get" action="/">
+<input type="hidden" name="tab" value="${tab}">
+<input name="q" value="${escapeHtml(q)}" maxlength="40" placeholder="search titles, tags, creators">
+<button class="btn alt" type="submit">Search</button>
+</form>
+
+<nav class="tabs">${tabs}</nav>
+<div class="cart-grid">
+${cards}
+</div>
+<p class="buttons-left">${pager}</p>`
+  return page("RICO-16, the spiritual successor to PICO-8", user, body)
+}
+
+async function playPost(request, env, slug) {
+  const cart = await env.DB.prepare("SELECT id FROM carts WHERE slug = ? AND hidden = 0").bind(slug).first()
+  if (!cart) return new Response(null, { status: 404 })
+
+  const day = Math.floor(now() / 86400)
+  const ip = request.headers.get("CF-Connecting-IP") || "local"
+  const visitor = await sha256Hex(ip + ":" + day)
+  const result = await env.DB.prepare("INSERT OR IGNORE INTO plays (cart_id, day, visitor) VALUES (?, ?, ?)").bind(cart.id, day, visitor).run()
+  if (result.meta.changes === 1) {
+    await env.DB.prepare("UPDATE carts SET plays = plays + 1 WHERE id = ?").bind(cart.id).run()
+  }
+  return new Response(null, { status: 204 })
 }

@@ -123,3 +123,24 @@ button.btn { border: 0; cursor: pointer; font: inherit; font-weight: bold; }
 .screen { display: block; width: 512px; height: 448px; max-width: 100%; border: 0; background: #000; }
 .description { white-space: pre-wrap; margin: 16px 0; }
 .buttons-left { display: flex; gap: 12px; flex-wrap: wrap; }
+
+
+.title-logo { width: 384px; height: 96px; max-width: 100%; margin: 0 auto 16px; }
+.search { display: flex; gap: 8px; margin: 24px 0 12px; }
+.search input {
+  flex: 1; font: inherit; color: var(--c5); background: var(--c1);
+  border: 2px solid var(--c2); padding: 6px 8px;
+}
+.tabs { display: flex; gap: 18px; flex-wrap: wrap; border-bottom: 2px solid var(--c2); padding-bottom: 8px; }
+.tabs a { color: var(--c4); text-decoration: none; }
+.tabs a.here, .tabs a:hover { color: var(--c15); }
+.cart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 24px; margin: 20px 0; }
+.card-cart { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--c5); }
+.cart-frame { display: block; padding: 22px 8px 8px; }
+.cart-frame img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+
+
+.title-logo { background: url(/img/title_logo.png) center / 384px 96px no-repeat; image-rendering: pixelated; }
+.cart-frame { background: url(/img/cart_frame.png) 0 0 / 272px 286px no-repeat; image-rendering: pixelated; width: 272px; }
+.monitor { background: url(/img/monitor.png) 0 0 / 560px 512px no-repeat; image-rendering: pixelated; padding: 24px 24px 40px; }
+.cart-grid { grid-template-columns: repeat(auto-fill, 272px); justify-content: center; }
