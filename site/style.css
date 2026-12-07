@@ -95,3 +95,15 @@ footer { color: var(--c3); border-top: 2px solid var(--c1); padding: 16px 0 30px
   .sheet section { background: #fff; border: 1px solid #999; }
   .sheet h3, code, pre, a { color: #000; }
 }
+
+
+.form { display: flex; flex-direction: column; gap: 14px; max-width: 380px; }
+.form label { display: flex; flex-direction: column; gap: 4px; color: var(--c3); }
+.form input {
+  font: inherit; color: var(--c5); background: var(--c1);
+  border: 2px solid var(--c2); padding: 6px 8px;
+}
+.form input:focus { outline: none; border-color: var(--c15); }
+.form button { align-self: flex-start; }
+button.btn { border: 0; cursor: pointer; font: inherit; font-weight: bold; }
+.error { color: var(--c12); }

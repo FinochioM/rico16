@@ -1,0 +1,16 @@
+{
+  "name": "rico16",
+  "compatibility_date": "2026-12-06",
+  "main": "./worker/main.js",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rico16",
+      "database_id": "9e85c7cf-4647-40b4-af43-24822be89e3c"
+    }
+  ]
+}
