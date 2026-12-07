@@ -42,6 +42,12 @@ export default {
     const cartMatch = path.match(/^\/c\/([a-z0-9-]+)$/)
     if (cartMatch && method === "GET") return cartPage(request, env, cartMatch[1])
 
+    const editMatch = path.match(/^\/c\/([a-z0-9-]+)\/edit$/)
+    if (editMatch && method === "GET") return editPage(request, env, editMatch[1])
+    if (editMatch && method === "POST") return editPost(request, env, editMatch[1])
+    const deleteMatch = path.match(/^\/c\/([a-z0-9-]+)\/delete$/)
+    if (deleteMatch && method === "POST") return deleteCartPost(request, env, deleteMatch[1])
+
 
     if (path === "/auth/github" && method === "GET") return githubStart(request, env)
     if (path === "/auth/github/callback" && method === "GET") return githubCallback(request, env)
@@ -380,6 +386,8 @@ async function settingsPage(request, env) {
   let notice = ""
   if (done === "password") notice = "Password saved."
   if (done === "github") notice = "GitHub connected."
+
+  if (done === "deleted") notice = "Cart deleted."
   return page("Settings", user, settingsBody(user, notice, ""))
 }
 
@@ -672,19 +680,23 @@ function licenceOptions(selected) {
   return out
 }
 
-function uploadForm(env, fields, error) {
+function cartInputs(fields) {
   const wip = fields.status === "wip" ? " checked" : ""
+  return `<label>Title<input name="title" value="${escapeHtml(fields.title)}" required maxlength="40"></label>
+<label>Description<textarea name="description" rows="6" maxlength="2000">${escapeHtml(fields.description)}</textarea></label>
+<label>Tags, up to 5, split by commas<input name="tags" value="${escapeHtml(fields.tags)}" maxlength="120" placeholder="platformer, puzzle"></label>
+<label class="check"><input name="status" type="checkbox" value="wip"${wip}> Work in progress</label>
+<label>Licence<select name="licence">${licenceOptions(fields.licence)}</select></label>
+<p class="muted">Your game stays yours: the code, the art, the sound, all of it. Uploading only lets rico16.com host it, show it and run it in the browser. Pick an open licence only if you want others to reuse it.</p>`
+}
+
+function uploadForm(env, fields, error) {
   return `<h1>Upload a cart</h1>
 ${errorLine(error)}
 <p class="muted">Save your game as a .r16.png in RICO-16 and upload that file. The picture on it is what people see in the list.</p>
 <form class="form" method="post" action="/upload" enctype="multipart/form-data">
 <label>Cart file (.r16.png)<input name="file" type="file" accept=".png,image/png" required></label>
-<label>Title<input name="title" value="${escapeHtml(fields.title)}" required maxlength="40"></label>
-<label>Description<textarea name="description" rows="6" maxlength="2000">${escapeHtml(fields.description)}</textarea></label>
-<label>Tags, up to 5, split by commas<input name="tags" value="${escapeHtml(fields.tags)}" maxlength="120" placeholder="platformer, puzzle"></label>
-<label class="check"><input name="status" type="checkbox" value="wip"${wip}> Work in progress</label>
-<label>Licence<select name="licence">${licenceOptions(fields.licence)}</select></label>
-<p class="muted">Your game stays yours: the code, the art, the sound, all of it. Uploading only lets rico16.com host it, show it and run it in the browser. Pick an open licence only if you want others to reuse it.</p>
+${cartInputs(fields)}
 <div class="cf-turnstile" data-sitekey="${escapeHtml(env.TURNSTILE_SITE_KEY)}" data-theme="dark"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <button class="btn" type="submit">Upload</button>
@@ -730,11 +742,7 @@ async function freeSlug(env, title) {
   return base + "-" + randomHex(3)
 }
 
-async function uploadPost(request, env) {
-  const user = await currentUser(request, env)
-  if (!user) return redirect("/login")
-  const form = await request.formData()
-  const file = form.get("file")
+function readCartFields(form) {
   const fields = {
     title: String(form.get("title") || "").trim(),
     description: String(form.get("description") || "").trim(),
@@ -747,8 +755,31 @@ async function uploadPost(request, env) {
   if (fields.title === "" || fields.title.length > 40) error = "Titles are 1 to 40 characters."
   else if (fields.description.length > 2000) error = "Descriptions are up to 2000 characters."
   else if (!LICENCES.includes(fields.licence)) error = "Pick a licence from the list."
-  else if (!file || typeof file === "string") error = "Pick a .r16.png file."
-  else if (file.size > MAX_CART_BYTES) error = "That file is too big for a cart."
+  return [fields, error]
+}
+
+function hasFile(file) {
+  return file && typeof file !== "string" && file.size > 0
+}
+
+async function readCartFile(file) {
+  if (file.size > MAX_CART_BYTES) return [null, "That file is too big for a cart."]
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (!looksLikeCart(bytes)) return [null, "That isn't a .r16.png cart. Save it from RICO-16 with save name.r16.png."]
+  return [bytes, ""]
+}
+
+function newFileKey(slug) {
+  return "carts/" + slug + "-" + randomHex(4) + ".r16.png"
+}
+
+async function uploadPost(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const form = await request.formData()
+  const file = form.get("file")
+  let [fields, error] = readCartFields(form)
+  if (error === "" && !hasFile(file)) error = "Pick a .r16.png file."
   if (error !== "") return page("Upload", user, uploadForm(env, fields, error), 400)
 
   const key = "upload:" + user.id
@@ -759,15 +790,13 @@ async function uploadPost(request, env) {
     return page("Upload", user, uploadForm(env, fields, "The bot check failed. Try again."), 400)
   }
 
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  if (!looksLikeCart(bytes)) {
-    return page("Upload", user, uploadForm(env, fields, "That isn't a .r16.png cart. Save it from RICO-16 with save name.r16.png."), 400)
-  }
+  const [bytes, fileError] = await readCartFile(file)
+  if (fileError !== "") return page("Upload", user, uploadForm(env, fields, fileError), 400)
 
   await addTry(env, key, 24 * 60 * 60)
 
   const slug = await freeSlug(env, fields.title)
-  const fileKey = "carts/" + slug + "-" + randomHex(4) + ".r16.png"
+  const fileKey = newFileKey(slug)
   await env.CARTS.put(fileKey, bytes, { httpMetadata: { contentType: "image/png" } })
 
   const t = now()
@@ -819,7 +848,9 @@ async function cartPage(request, env, slug) {
   let status = ""
   if (cart.status === "wip") status = `<span class="pill">work in progress</span>`
 
-  const file = `/c/${cart.slug}.r16.png`
+  const file = `/c/${cart.slug}.r16.png?v=${cart.updated}`
+  let edit = ""
+  if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit">Edit</a>`
   const body = `<h1>${escapeHtml(cart.title)}</h1>
 <p class="muted">by ${escapeHtml(cart.creator)} ${status}</p>
 <div class="monitor ph">
@@ -827,10 +858,93 @@ async function cartPage(request, env, slug) {
 <iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
 </div>
 <p class="buttons-left">
-<a class="btn" href="${file}?download">Download .r16.png</a>
+<a class="btn" href="${file}&download">Download .r16.png</a>
+${edit}
 </p>
 <div class="description">${escapeHtml(cart.description)}</div>
 <p>${tags}</p>
 <p class="muted">Licence: ${escapeHtml(cart.licence)}</p>`
   return page(cart.title, user, body)
+}
+
+function editForm(cart, fields, error) {
+  return `<h1>Edit ${escapeHtml(cart.title)}</h1>
+${errorLine(error)}
+<form class="form" method="post" action="/c/${cart.slug}/edit" enctype="multipart/form-data">
+<label>New version (.r16.png), leave empty to keep the current one<input name="file" type="file" accept=".png,image/png"></label>
+${cartInputs(fields)}
+<button class="btn" type="submit">Save</button>
+</form>
+<p><a href="/c/${cart.slug}">Back to the cart</a></p>
+
+<h2>Delete cart</h2>
+<p class="muted">This deletes the cart and its file. It can't be undone.</p>
+<form class="form" method="post" action="/c/${cart.slug}/delete">
+<label>Type ${escapeHtml(cart.slug)} to confirm<input name="confirm" required maxlength="60" autocomplete="off"></label>
+<button class="btn danger" type="submit">Delete this cart</button>
+</form>`
+}
+
+async function ownCart(request, env, slug) {
+  const user = await currentUser(request, env)
+  if (!user) return [null, null]
+  const cart = await findCart(env, slug)
+  if (!cart || cart.user_id !== user.id) return [user, null]
+  return [user, cart]
+}
+
+async function editPage(request, env, slug) {
+  const [user, cart] = await ownCart(request, env, slug)
+  if (!user) return redirect("/login")
+  if (!cart) return notFound(user)
+  const fields = { title: cart.title, description: cart.description, tags: cart.tags.replaceAll(",", ", "), status: cart.status, licence: cart.licence }
+  return page("Edit " + cart.title, user, editForm(cart, fields, ""))
+}
+
+async function editPost(request, env, slug) {
+  const [user, cart] = await ownCart(request, env, slug)
+  if (!user) return redirect("/login")
+  if (!cart) return notFound(user)
+  const form = await request.formData()
+  const file = form.get("file")
+  const [fields, error] = readCartFields(form)
+  if (error !== "") return page("Edit " + cart.title, user, editForm(cart, fields, error), 400)
+
+  let fileKey = cart.file_key
+  let size = cart.bytes
+  if (hasFile(file)) {
+    const key = "upload:" + user.id
+    if (await tooManyTries(env, key, UPLOADS_PER_DAY)) {
+      return page("Edit " + cart.title, user, editForm(cart, fields, "That's 10 uploads today. Try again tomorrow."), 429)
+    }
+    const [bytes, fileError] = await readCartFile(file)
+    if (fileError !== "") return page("Edit " + cart.title, user, editForm(cart, fields, fileError), 400)
+    await addTry(env, key, 24 * 60 * 60)
+
+    fileKey = newFileKey(cart.slug)
+    size = bytes.length
+    await env.CARTS.put(fileKey, bytes, { httpMetadata: { contentType: "image/png" } })
+    await env.CARTS.delete(cart.file_key)
+  }
+
+  await env.DB.prepare(
+    "UPDATE carts SET title = ?, description = ?, tags = ?, status = ?, licence = ?, file_key = ?, bytes = ?, updated = ? WHERE id = ?"
+  ).bind(fields.title, fields.description, cleanTags(fields.tags).join(","), fields.status, fields.licence, fileKey, size, now(), cart.id).run()
+
+  return redirect("/c/" + cart.slug)
+}
+
+async function deleteCartPost(request, env, slug) {
+  const [user, cart] = await ownCart(request, env, slug)
+  if (!user) return redirect("/login")
+  if (!cart) return notFound(user)
+  const form = await request.formData()
+  if (String(form.get("confirm") || "").trim() !== cart.slug) {
+    const fields = { title: cart.title, description: cart.description, tags: cart.tags.replaceAll(",", ", "), status: cart.status, licence: cart.licence }
+    return page("Edit " + cart.title, user, editForm(cart, fields, "Type the cart's name to delete it."), 400)
+  }
+
+  await env.CARTS.delete(cart.file_key)
+  await env.DB.prepare("DELETE FROM carts WHERE id = ?").bind(cart.id).run()
+  return redirect("/settings?done=deleted")
 }
