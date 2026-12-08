@@ -38,6 +38,10 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"camera", l_camera},
 		{"mode7", l_mode7},
 		{"mode7line", l_mode7line},
+		{"spoke", l_spoke},
+		{"speek", l_speek},
+		{"sslot", l_sslot},
+		{"voice", l_voice},
 	}
 
 	for f in fns {
@@ -342,4 +346,47 @@ l_mode7line :: proc "c" (L: ^lua.State) -> c.int {
 	rico.mode7_line(get_mem(L), arg_int(L, 1), arg_int(L, 2), wx, wy, dx, dy)
 
 	return 0
+}
+
+@(private)
+l_spoke :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	rico.sound_poke(get_mem(L), arg_int(L, 1), arg_int(L, 2))
+
+	return 0
+}
+
+@(private)
+l_speek :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	push_integer(L, Integer(rico.sound_peek(get_mem(L), arg_int(L, 1))))
+
+	return 1
+}
+
+@(private)
+l_sslot :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	rico.set_slot(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), opt_int(L, 4, 57))
+
+	return 0
+}
+
+@(private)
+l_voice :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	mem := get_mem(L)
+
+	if lua.gettop(L) <= 1 {
+		rico.key_off(mem, opt_int(L, 1, -1))
+		return 0
+	}
+
+	v := rico.key_on(mem, arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), opt_int(L, 4, 64), opt_int(L, 5, 0))
+	push_integer(L, Integer(v))
+
+	return 1
 }

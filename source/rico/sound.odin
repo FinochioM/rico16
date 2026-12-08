@@ -9,7 +9,7 @@ MAX_SLOTS :: 32
 NOISE_SLOT :: MAX_SLOTS
 BRR_BLOCK :: 9
 PITCH_ONE :: 0x1000
-MAX_PITCH :: 0x3fff
+MAX_PITCH :: 0x3fff	
 MAX_NOTE :: 95
 ENV_MAX :: 0x7ff
 NOISE_RATE :: 28
@@ -366,4 +366,20 @@ mix :: proc(mem: ^Memory, out: []f32) {
 		out[i] = f32(clamp(l, -32768, 32767)) / 32768
 		out[i + 1] = f32(clamp(r, -32768, 32767)) / 32768
 	}
+}
+
+sound_poke :: proc(mem: ^Memory, addr, value: int) {
+	if addr < 0 || addr >= SOUND_RAM {
+		return
+	}
+
+	mem.sound_ram[addr] = u8(value & 0xff)
+}
+
+sound_peek :: proc(mem: ^Memory, addr: int) -> u8 {
+	if addr < 0 || addr >= SOUND_RAM {
+		return 0
+	}
+
+	return mem.sound_ram[addr]
 }
