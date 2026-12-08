@@ -34,7 +34,7 @@ start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string) -> 
 
 	p.code = code
 	p.pixels = make([]u32, rico.SCREEN_MAX_W * rico.SCREEN_MAX_H)
-	p.audio = make([]f32, AUDIO_AHEAD)
+	p.audio = make([]f32, AUDIO_AHEAD * 2)
 	p.has_audio = pf.audio_open(rico.SAMPLE_RATE)
 	p.last = pf.time()
 
@@ -67,8 +67,8 @@ step :: proc(p: ^Player) -> bool {
 
 	if p.has_audio {
 		if need := AUDIO_AHEAD - pf.audio_queued(); need > 0 {
-			rico.mix(p.mem, p.audio[:need])
-			pf.audio_push(p.audio[:need])
+			rico.mix(p.mem, p.audio[:need * 2])
+			pf.audio_push(p.audio[:need * 2])
 		}
 	}
 

@@ -59,7 +59,7 @@ shell_banner :: proc(sh: ^Shell) {
 		{"palettes", "16 x 16 colours"},
 		{"sprites", fmt.tprintf("%d of %dx%d", rico.MAX_SPRITES, rico.SPRITE_SIZE, rico.SPRITE_SIZE)},
 		{"maps", fmt.tprintf("%d layers, mode 7", rico.MAP_LAYERS)},
-		{"sound", fmt.tprintf("%d channels", rico.CHANNELS)},
+		{"sound", fmt.tprintf("%d voices, %d KB", rico.VOICES, rico.SOUND_RAM / 1024)},
 		{"lua", "5.4"},
 		{"tokens", fmt.tprintf("%d", luabind.MAX_TOKENS)},
 		{"cart", fmt.tprintf("%d KB", cart.CAPACITY / 1024)},

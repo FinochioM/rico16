@@ -45,8 +45,6 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator) -
 	write_gfx(&sb, mem)
 	write_sprpal(&sb, mem)
 	write_maps(&sb, mem)
-	write_sfx(&sb, mem)
-	write_music(&sb, mem)
 
 	return strings.to_string(sb)
 }
@@ -87,10 +85,6 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 				read_sprpal(mem, line, row)
 			case "__map0__", "__map1__", "__map2__", "__map3__":
 				read_map(mem, int(section[5] - '0'), line, row)
-			case "__sfx__":
-				read_sfx(mem, line, row)
-			case "__music__":
-				read_music(mem, line, row)
 		}
 
 		row += 1
@@ -289,94 +283,4 @@ read_map :: proc(mem: ^rico.Memory, layer: int, line: string, row: int) {
 	for x in 0..<len(line) / 3 {
 		rico.mset(mem, layer, x, row - 1, unhex(line, x * 3, 3))
 	}
-}
-
-@(private)
-write_sfx :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
-	last := -1
-	for s, i in mem.sfx {
-		if s != (rico.Sfx{speed = 16}) {
-			last = i
-		}
-	}
-
-	if last < 0 {
-		return
-	}
-
-	strings.write_string(sb, "__sfx__\n")
-	for s in mem.sfx[:last + 1] {
-		hex(sb, int(s.speed), 2)
-		hex(sb, int(s.loop_start), 2)
-		hex(sb, int(s.loop_end), 2)
-
-		for n in s.notes {
-			hex(sb, int(n.pitch), 2)
-			hex(sb, int(n.wave), 1)
-			hex(sb, int(n.vol), 1)
-			hex(sb, int(n.fx), 1)
-		}
-		strings.write_byte(sb, '\n')
-	}
-}
-
-@(private)
-read_sfx :: proc(mem: ^rico.Memory, line: string, row: int) {
-	if row >= rico.MAX_SFX || len(line) < 6 {
-		return
-	}
-
-	rico.sfx_speed(mem, row, unhex(line, 0, 2), unhex(line, 2, 2), unhex(line, 4, 2))
-
-	for i in 0..<rico.SFX_NOTES {
-		at := 6 + i * 5
-		if at + 5 > len(line) {
-			break
-		}
-
-		rico.sfx_note(mem, row, i, {
-			pitch = u8(unhex(line, at, 2)),
-			wave = rico.Wave(unhex(line, at + 2, 1)),
-			vol = u8(unhex(line, at + 3, 1)),
-			fx = rico.Effect(unhex(line, at + 4, 1)),
-		})
-	}
-}
-
-@(private)
-write_music :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
-	last := -1
-	for p, i in mem.patterns {
-		if p != (rico.Pattern{sfx = -1}) {
-			last = i
-		}
-	}
-
-	if last < 0 {
-		return
-	}
-
-	strings.write_string(sb, "__music__\n")
-	for p in mem.patterns[:last + 1] {
-		hex(sb, int(transmute(u8)p.flags), 1)
-		for n in p.sfx {
-			hex(sb, int(u8(n)), 2)
-		}
-		strings.write_byte(sb, '\n')
-	}
-}
-
-@(private)
-read_music :: proc(mem: ^rico.Memory, line: string, row: int) {
-	if row >= rico.MAX_PATTERNS || len(line) < 9 {
-		return
-	}
-
-	flags := transmute(rico.Pattern_Flags)u8(unhex(line, 0, 1) & 7)
-	sfx: [rico.MUSIC_CHANNELS]int
-	for &n, i in sfx {
-		n = unhex(line, 1 + i * 2, 2)
-	}
-
-	rico.set_pattern(mem, row, sfx, flags)
 }

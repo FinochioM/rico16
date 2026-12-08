@@ -229,7 +229,7 @@ pad :: proc(player: int) -> platform.Pad_State {
 audio_open :: proc(sample_rate: int) -> bool {
 	spec := sdl.AudioSpec {
 		format = .F32,
-		channels = 1,
+		channels = 2,
 		freq = i32(sample_rate),
 	}
 
@@ -249,7 +249,7 @@ audio_queued :: proc() -> int {
 		return 0
 	}
 
-	return int(sdl.GetAudioStreamQueued(audio)) / size_of(f32)
+	return int(sdl.GetAudioStreamQueued(audio)) / (2 * size_of(f32))
 }
 
 audio_push :: proc(samples: []f32) {

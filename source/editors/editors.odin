@@ -72,11 +72,6 @@ Editors :: struct {
 	map_x, map_y: int,
 
 	sfx: int,
-	wave: rico.Wave,
-	fx: rico.Effect,
-	brush: int,
-	pattern: int,
-	music_top: int,
 
 	skin: [Part]rico.Image,
 	skin_loaded: int,
@@ -123,8 +118,6 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		ed.status_left -= 1
 	}
 
-	ed.mem.sfx = ed.rom.sfx
-	ed.mem.patterns = ed.rom.patterns
 
 	switch input.shortcut {
 	case 's':
@@ -162,10 +155,7 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		sprite_update(ed, input)
 	case .Map:
 		map_update(ed, input)
-	case .Sfx:
-		sfx_update(ed, input)
-	case .Music:
-		music_update(ed, input)
+	case .Sfx, .Music:
 	}
 
 	return .None
@@ -191,10 +181,7 @@ draw :: proc(ed: ^Editors) {
 		sprite_draw(ed)
 	case .Map:
 		map_draw(ed)
-	case .Sfx:
-		sfx_draw(ed)
-	case .Music:
-		music_draw(ed)
+	case .Sfx, .Music:
 	}
 
 	if ed.tab == .Code && ed.mouse.y >= BAR_H && ed.mouse.y < h - BAR_H {
@@ -256,14 +243,7 @@ status_text :: proc(ed: ^Editors) -> string {
 			return fmt.tprintf("x %d y %d   tile %d", cx, cy, ed.sprite)
 		}
 		return fmt.tprintf("tile %d   layer %d", ed.sprite, ed.layer)
-	case .Sfx:
-		if inside(ed, PITCH_AREA) || inside(ed, VOL_AREA) {
-			n := ed.rom.sfx[ed.sfx].notes[note_at(ed)]
-			return fmt.tprintf("note %d   pitch %d   vol %d   %s %s", note_at(ed), n.pitch, n.vol, WAVE_NAMES[n.wave], FX_NAMES[n.fx])
-		}
-		return fmt.tprintf("sfx %d", ed.sfx)
-	case .Music:
-		return fmt.tprintf("pattern %d", ed.pattern)
+	case .Sfx, .Music:
 	}
 
 	return ""

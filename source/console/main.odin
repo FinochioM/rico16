@@ -97,7 +97,7 @@ main :: proc() {
 	defer console_destroy(con)
 
 	has_audio := pf.audio_open(rico.SAMPLE_RATE)
-	audio := make([]f32, AUDIO_AHEAD)
+	audio := make([]f32, AUDIO_AHEAD * 2)
 	defer delete(audio)
 
 	if len(os.args) > 1 && load_rom(con, os.args[1]) {
@@ -211,13 +211,13 @@ main :: proc() {
 		if has_audio {
 			if need := AUDIO_AHEAD - pf.audio_queued(); need > 0 {
 				if con.state == .Running {
-					rico.mix(con.ram, audio[:need])
+					rico.mix(con.ram, audio[:need * 2])
 				} else if con.state == .Editor {
-					rico.mix(con.ed.mem, audio[:need])
+					rico.mix(con.ed.mem, audio[:need * 2])
 				} else {
-					slice.zero(audio[:need])
+					slice.zero(audio[:need * 2])
 				}
-				pf.audio_push(audio[:need])
+				pf.audio_push(audio[:need * 2])
 			}
 		}
 

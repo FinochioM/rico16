@@ -28,10 +28,9 @@ Memory :: struct {
 	pad: [MAX_PLAYERS]Buttons,
 	pad_held: [MAX_PLAYERS][Button]u16,
 	font: [128]Glyph,
-	sfx: [MAX_SFX]Sfx,
-	patterns: [MAX_PATTERNS]Pattern,
-	channels: [CHANNELS]Channel,
-	music: Music_State,
+	sound_ram: [SOUND_RAM]u8,
+	slots: [MAX_SLOTS]Sample_Slot,
+	dsp: Dsp,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {
