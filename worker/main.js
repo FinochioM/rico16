@@ -24,6 +24,9 @@ const LICENCES = ["All rights reserved", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 
 const COMMENTS_PER_HOUR = 20
 const MIN_RATINGS = 3
 
+const REPORTS_PER_DAY = 10
+const ADMIN_ACTIONS = ["feature", "unfeature", "hide", "unhide", "hide_comment", "ban", "unban", "done"]
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -35,6 +38,7 @@ export default {
     }
 
     if (path === "/" && method === "GET") return homePage(request, env)
+    if (STATIC_PAGES.includes(path) && method === "GET") return staticPage(request, env)
 
     if (path === "/register" && method === "GET") return registerPage(request, env)
     if (path === "/register" && method === "POST") return registerPost(request, env)
@@ -75,6 +79,11 @@ export default {
     const userMatch = path.match(/^\/u\/([a-z0-9_]+)$/)
     if (userMatch && method === "GET") return userPage(request, env, userMatch[1])
     if (path === "/settings/profile" && method === "POST") return profilePost(request, env)
+
+    if (path === "/report" && method === "GET") return reportPage(request, env)
+    if (path === "/report" && method === "POST") return reportPost(request, env)
+    if (path === "/admin" && method === "GET") return adminPage(request, env)
+    if (path === "/admin/action" && method === "POST") return adminAction(request, env)
 
     if (path === "/auth/github" && method === "GET") return githubStart(request, env)
     if (path === "/auth/github/callback" && method === "GET") return githubCallback(request, env)
@@ -216,11 +225,42 @@ function redirect(to) {
   return new Response(null, { status: 303, headers: { "Location": to } })
 }
 
-function page(title, user, body, status = 200) {
+const STATIC_PAGES = ["/learn", "/cheatsheet", "/about", "/rules", "/privacy"]
+
+function navInner(user) {
   let account = `<a href="/login">Log in</a><a href="/register">Register</a>`
   if (user) {
     account = `<a href="/upload">Upload</a><a href="/settings">${escapeHtml(user.name)}</a>`
+    if (user.role === "admin") account = `<a href="/admin">Admin</a>` + account
   }
+  return `<div class="wrap">
+<a class="brand" href="/">RICO-16</a>
+<a href="/learn">Learn</a>
+<a href="/cheatsheet">Cheatsheet</a>
+<a href="/about">About</a>
+${account}
+</div>`
+}
+
+function footerInner() {
+  return `<div class="wrap">RICO-16 &middot; <a href="/rules">rules</a> &middot; <a href="/privacy">privacy</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div>`
+}
+
+async function staticPage(request, env) {
+  const user = await currentUser(request, env)
+  const asset = await env.ASSETS.fetch(new Request(request.url))
+  if (!asset.ok) return asset
+  const rewritten = new HTMLRewriter()
+    .on("nav", { element(el) { el.setInnerContent(navInner(user), { html: true }) } })
+    .on("footer", { element(el) { el.setInnerContent(footerInner(), { html: true }) } })
+    .transform(asset)
+  const headers = new Headers(rewritten.headers)
+  headers.delete("ETag")
+  headers.set("Cache-Control", "no-store")
+  return new Response(rewritten.body, { status: rewritten.status, headers: headers })
+}
+
+function page(title, user, body, status = 200) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -231,16 +271,11 @@ function page(title, user, body, status = 200) {
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<nav><div class="wrap">
-<a class="brand" href="/">RICO-16</a>
-<a href="/learn">Learn</a>
-<a href="/cheatsheet">Cheatsheet</a>
-<a href="/about">About</a>
-${account}
-</div></nav>
+<nav>${navInner(user)}</nav>
 <main class="wrap">
 ${body}
 </main>
+<footer>${footerInner()}</footer>
 </body>
 </html>`
   return new Response(html, {
@@ -482,6 +517,7 @@ async function deletePost(request, env) {
   }
 
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM reports WHERE user_id = ? OR cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id, user.id),
     env.DB.prepare("DELETE FROM comments WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
     env.DB.prepare("DELETE FROM ratings WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
     env.DB.prepare("DELETE FROM plays WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)").bind(user.id),
@@ -898,7 +934,8 @@ async function cartPage(request, env, slug) {
   let edit = ""
   if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit">Edit</a>`
   const body = `<h1>${escapeHtml(cart.title)}</h1>
-<p class="muted">by <a href="/u/${cart.creator}">${escapeHtml(cart.creator)}</a> ${status}</p>
+<p class="muted">Licence: ${escapeHtml(cart.licence)} &middot; <a href="/report?cart=${cart.slug}">report</a></p>
+${adminCartControls(user, cart)}
 <div class="monitor">
 <iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
 </div>
@@ -993,6 +1030,7 @@ async function deleteCartPost(request, env, slug) {
 
   await env.CARTS.delete(cart.file_key)
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM reports WHERE cart_id = ?").bind(cart.id),
     env.DB.prepare("DELETE FROM comments WHERE cart_id = ?").bind(cart.id),
     env.DB.prepare("DELETE FROM ratings WHERE cart_id = ?").bind(cart.id),
     env.DB.prepare("DELETE FROM plays WHERE cart_id = ?").bind(cart.id),
@@ -1184,6 +1222,9 @@ async function commentsBlock(env, user, cart, error) {
     if (user && (user.id === c.user_id || user.id === cart.user_id)) {
       remove = `<form class="inline" method="post" action="/comments/${c.id}/delete"><button class="link" type="submit">delete</button></form>`
     }
+
+    if (user && user.id !== c.user_id) remove += ` <a href="/report?comment=${c.id}">report</a>`
+    if (user && user.role === "admin") remove += adminButton("hide_comment", c.id, "/c/" + cart.slug, "hide")
     list += `<div class="comment">
 <p class="muted"><a href="/u/${c.name}">${escapeHtml(c.name)}</a> &middot; ${dateText(c.created)}${stars} ${remove}</p>
 <div class="description">${escapeHtml(c.body)}</div>
@@ -1272,6 +1313,7 @@ async function userPage(request, env, name) {
 </div>
 </div>
 <div class="description">${escapeHtml(creator.bio)}</div>
+${adminUserControls(user, creator)}
 <div class="cart-grid">
 ${cards}
 </div>`
@@ -1285,4 +1327,171 @@ async function profilePost(request, env) {
   const bio = String(form.get("bio") || "").trim().slice(0, 300)
   await env.DB.prepare("UPDATE users SET bio = ? WHERE id = ?").bind(bio, user.id).run()
   return redirect("/settings?done=profile")
+}
+
+function adminButton(action, id, back, label) {
+  return `<form class="inline" method="post" action="/admin/action">
+<input type="hidden" name="action" value="${action}">
+<input type="hidden" name="id" value="${id}">
+<input type="hidden" name="back" value="${escapeHtml(back)}">
+<button class="link" type="submit">${label}</button>
+</form>`
+}
+
+function adminCartControls(user, cart) {
+  if (!user || user.role !== "admin") return ""
+  const feature = cart.featured ? adminButton("unfeature", cart.id, "/c/" + cart.slug, "unfeature") : adminButton("feature", cart.id, "/c/" + cart.slug, "feature")
+  return `<p class="admin">admin: ${feature} &middot; ${adminButton("hide", cart.id, "/admin", "hide cart")}</p>`
+}
+
+function adminUserControls(user, creator) {
+  if (!user || user.role !== "admin" || user.id === creator.id) return ""
+  return `<p class="admin">admin: ${adminButton("ban", creator.id, "/admin", "ban and hide their carts")}</p>`
+}
+
+async function reportTarget(env, url) {
+  const slug = url.searchParams.get("cart") || ""
+  const commentId = parseInt(url.searchParams.get("comment") || "", 10)
+  if (commentId > 0) {
+    const row = await env.DB.prepare(
+      "SELECT comments.id, comments.cart_id, comments.body, carts.slug FROM comments JOIN carts ON carts.id = comments.cart_id WHERE comments.id = ? AND comments.hidden = 0"
+    ).bind(commentId).first()
+    if (!row) return null
+    return { cartId: row.cart_id, commentId: row.id, slug: row.slug, what: "this comment", quote: row.body, query: "comment=" + row.id }
+  }
+  const cart = await findCart(env, slug)
+  if (!cart) return null
+  return { cartId: cart.id, commentId: null, slug: cart.slug, what: escapeHtml(cart.title), quote: "", query: "cart=" + cart.slug }
+}
+
+function reportForm(target, error) {
+  let quote = ""
+  if (target.quote !== "") quote = `<div class="description comment">${escapeHtml(target.quote)}</div>`
+  return `<h1>Report ${target.what}</h1>
+${errorLine(error)}
+${quote}
+<p class="muted">Tell me what's wrong: stolen work, something hateful, spam, a cart that breaks things. I read every report.</p>
+<form class="form" method="post" action="/report?${target.query}">
+<label>What's wrong<textarea name="reason" rows="4" required maxlength="1000"></textarea></label>
+<button class="btn" type="submit">Send report</button>
+</form>
+<p><a href="/c/${target.slug}">Back to the cart</a></p>`
+}
+
+async function reportPage(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const target = await reportTarget(env, new URL(request.url))
+  if (!target) return notFound(user)
+  return page("Report", user, reportForm(target, ""))
+}
+
+async function reportPost(request, env) {
+  const user = await currentUser(request, env)
+  if (!user) return redirect("/login")
+  const target = await reportTarget(env, new URL(request.url))
+  if (!target) return notFound(user)
+
+  const form = await request.formData()
+  const reason = String(form.get("reason") || "").trim()
+  if (reason === "" || reason.length > 1000) {
+    return page("Report", user, reportForm(target, "Write what's wrong, up to 1000 characters."), 400)
+  }
+
+  const key = "report:" + user.id
+  if (await tooManyTries(env, key, REPORTS_PER_DAY)) {
+    return page("Report", user, reportForm(target, "That's 10 reports today. Try again tomorrow."), 429)
+  }
+  await addTry(env, key, 24 * 60 * 60)
+
+  await env.DB.prepare(
+    "INSERT INTO reports (cart_id, comment_id, user_id, reason, created) VALUES (?, ?, ?, ?, ?)"
+  ).bind(target.cartId, target.commentId, user.id, reason, now()).run()
+
+  const body = `<h1>Thanks</h1>
+<p>The report is in. <a href="/c/${target.slug}">Back to the cart</a></p>`
+  return page("Report sent", user, body)
+}
+
+async function adminPage(request, env) {
+  const user = await currentUser(request, env)
+  if (!user || user.role !== "admin") return notFound(user)
+
+  const reports = await env.DB.prepare(
+    "SELECT reports.id, reports.reason, reports.created, reports.comment_id, carts.id AS cart_id, carts.slug, carts.title, carts.hidden, comments.body, comments.hidden AS comment_hidden, users.name AS reporter FROM reports JOIN carts ON carts.id = reports.cart_id JOIN users ON users.id = reports.user_id LEFT JOIN comments ON comments.id = reports.comment_id WHERE reports.done = 0 ORDER BY reports.created"
+  ).all()
+  const hidden = await env.DB.prepare(
+    "SELECT carts.id, carts.slug, carts.title, users.name AS creator FROM carts JOIN users ON users.id = carts.user_id WHERE carts.hidden = 1 ORDER BY carts.updated DESC LIMIT 100"
+  ).all()
+  const banned = await env.DB.prepare("SELECT id, name FROM users WHERE banned = 1 ORDER BY name LIMIT 100").all()
+
+  let reportList = ""
+  for (const r of reports.results) {
+    let target = `cart <a href="/c/${r.slug}">${escapeHtml(r.title)}</a>`
+    let hide = r.hidden ? "(hidden)" : adminButton("hide", r.cart_id, "/admin", "hide cart")
+    if (r.comment_id !== null) {
+      target = `comment on <a href="/c/${r.slug}#comments">${escapeHtml(r.title)}</a>: <i>${escapeHtml(r.body || "")}</i>`
+      hide = r.comment_hidden ? "(hidden)" : adminButton("hide_comment", r.comment_id, "/admin", "hide comment")
+    }
+    reportList += `<div class="comment">
+<p class="muted">${dateText(r.created)} &middot; by ${escapeHtml(r.reporter)} &middot; ${target}</p>
+<div class="description">${escapeHtml(r.reason)}</div>
+<p>${hide} &middot; ${adminButton("done", r.id, "/admin", "done")}</p>
+</div>`
+  }
+  if (reportList === "") reportList = `<p class="muted">No open reports.</p>`
+
+  let hiddenList = ""
+  for (const c of hidden.results) {
+    hiddenList += `<p>${escapeHtml(c.title)} by ${escapeHtml(c.creator)} &middot; ${adminButton("unhide", c.id, "/admin", "unhide")}</p>`
+  }
+  if (hiddenList === "") hiddenList = `<p class="muted">None.</p>`
+
+  let bannedList = ""
+  for (const u of banned.results) {
+    bannedList += `<p>${escapeHtml(u.name)} &middot; ${adminButton("unban", u.id, "/admin", "unban and show their carts")}</p>`
+  }
+  if (bannedList === "") bannedList = `<p class="muted">None.</p>`
+
+  const body = `<h1>Admin</h1>
+<p class="muted">Feature a cart or ban a creator from their own page.</p>
+<h2>Open reports</h2>
+${reportList}
+<h2>Hidden carts</h2>
+${hiddenList}
+<h2>Banned accounts</h2>
+${bannedList}`
+  return page("Admin", user, body)
+}
+
+async function adminAction(request, env) {
+  const user = await currentUser(request, env)
+  if (!user || user.role !== "admin") return notFound(user)
+  const form = await request.formData()
+  const action = String(form.get("action") || "")
+  const id = parseInt(String(form.get("id") || ""), 10)
+  let back = String(form.get("back") || "/admin")
+  if (!back.startsWith("/") || back.startsWith("//")) back = "/admin"
+  if (!ADMIN_ACTIONS.includes(action) || !(id > 0)) return redirect(back)
+
+  if (action === "feature") await env.DB.prepare("UPDATE carts SET featured = 1 WHERE id = ?").bind(id).run()
+  if (action === "unfeature") await env.DB.prepare("UPDATE carts SET featured = 0 WHERE id = ?").bind(id).run()
+  if (action === "hide") await env.DB.prepare("UPDATE carts SET hidden = 1 WHERE id = ?").bind(id).run()
+  if (action === "unhide") await env.DB.prepare("UPDATE carts SET hidden = 0 WHERE id = ?").bind(id).run()
+  if (action === "hide_comment") await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(id).run()
+  if (action === "done") await env.DB.prepare("UPDATE reports SET done = 1 WHERE id = ?").bind(id).run()
+  if (action === "ban" && id !== user.id) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET banned = 1 WHERE id = ?").bind(id),
+      env.DB.prepare("UPDATE carts SET hidden = 1 WHERE user_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id)
+    ])
+  }
+  if (action === "unban") {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET banned = 0 WHERE id = ?").bind(id),
+      env.DB.prepare("UPDATE carts SET hidden = 0 WHERE user_id = ?").bind(id)
+    ])
+  }
+  return redirect(back)
 }

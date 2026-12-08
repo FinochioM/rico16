@@ -88,3 +88,14 @@ CREATE TABLE comments (
 );
 
 CREATE INDEX comments_cart ON comments(cart_id);
+
+
+CREATE TABLE reports (
+  id INTEGER PRIMARY KEY,
+  cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+  comment_id INTEGER,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0
+);

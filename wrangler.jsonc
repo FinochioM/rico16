@@ -4,7 +4,8 @@
   "main": "./worker/main.js",
   "assets": {
     "directory": "./site",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": ["/learn", "/cheatsheet", "/about", "/rules", "/privacy"]
   },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGkT6RlJBGjzCDbh",
