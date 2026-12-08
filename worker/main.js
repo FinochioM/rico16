@@ -230,11 +230,11 @@ const STATIC_PAGES = ["/learn", "/cheatsheet", "/about", "/rules", "/privacy"]
 function navInner(user) {
   let account = `<a href="/login">Log in</a><a href="/register">Register</a>`
   if (user) {
-    account = `<a href="/upload">Upload</a><a href="/settings">${escapeHtml(user.name)}</a>`
+    account = `<a href="/upload"><span class="ico ico-upload"></span>Upload</a><a href="/settings">${escapeHtml(user.name)}</a>`
     if (user.role === "admin") account = `<a href="/admin">Admin</a>` + account
   }
   return `<div class="wrap">
-<a class="brand" href="/">RICO-16</a>
+<a class="brand" href="/"><span class="nav-logo"></span>RICO-16</a>
 <a href="/learn">Learn</a>
 <a href="/cheatsheet">Cheatsheet</a>
 <a href="/about">About</a>
@@ -294,7 +294,8 @@ function errorLine(error) {
 }
 
 function registerForm(env, name, email, error) {
-  return `<h1>Register</h1>
+  return `<div class="header-art header-register"></div>
+<h1>Register</h1>
 ${errorLine(error)}
 <form class="form" method="post" action="/register">
 <p><a class="btn alt" href="/auth/github">Register with GitHub</a></p>
@@ -309,7 +310,8 @@ ${errorLine(error)}
 }
 
 function loginForm(login, error) {
-  return `<h1>Log in</h1>
+  return `<div class="header-art header-login"></div>
+<h1>Log in</h1>
 ${errorLine(error)}
 <form class="form" method="post" action="/login">
 <p><a class="btn alt" href="/auth/github">Log in with GitHub</a></p>
@@ -932,15 +934,23 @@ async function cartPage(request, env, slug) {
 
   const file = `/c/${cart.slug}.r16.png?v=${cart.updated}`
   let edit = ""
-  if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit">Edit</a>`
+  if (user && user.id === cart.user_id) edit = `<a class="btn alt" href="/c/${cart.slug}/edit"><span class="ico ico-edit"></span>Edit</a>`
   const body = `<h1>${escapeHtml(cart.title)}</h1>
-<p class="muted">Licence: ${escapeHtml(cart.licence)} &middot; <a href="/report?cart=${cart.slug}">report</a></p>
+<p class="muted">Licence: ${escapeHtml(cart.licence)} &middot; <a href="/report?cart=${cart.slug}"><span class="ico ico-report"></span>report</a></p>
 ${adminCartControls(user, cart)}
 <div class="monitor">
 <iframe class="screen" src="/player/?cart=${encodeURIComponent(file)}" title="${escapeHtml(cart.title)}" allow="fullscreen; gamepad; autoplay"></iframe>
 </div>
+<p class="player-bar">
+<button class="btn alt tool restart" type="button"><span class="ico ico-restart"></span>Restart</button>
+<button class="btn alt tool fullscreen" type="button"><span class="ico ico-fullscreen"></span>Fullscreen</button>
+<button class="btn alt tool show-pad" type="button"><span class="ico ico-pad"></span>Keys</button>
+</p>
+<div class="pad" hidden></div>
+<script src="/cart.js" defer></script>
+
 <p class="buttons-left">
-<a class="btn" href="${file}&download">Download .r16.png</a>
+<a class="btn" href="${file}&download"><span class="ico ico-download"></span>Download .r16.png</a>
 ${edit}
 </p>
 <div class="description">${escapeHtml(cart.description)}</div>
@@ -1047,7 +1057,7 @@ function tabLink(tab, current, q) {
   const mark = tab[0] === current ? ` class="here"` : ""
   let href = "/?tab=" + tab[0]
   if (q !== "") href += "&q=" + encodeURIComponent(q)
-  return `<a${mark} href="${href}">${tab[1]}</a>`
+  return `<a${mark} href="${href}"><span class="ico tab-${tab[0]}"></span>${tab[1]}</a>`
 }
 
 function ratingText(cart) {
@@ -1055,10 +1065,22 @@ function ratingText(cart) {
   return (cart.rating_sum / cart.rating_count).toFixed(1) + " / 5"
 }
 
+function starRow(cart) {
+  const average = cart.rating_sum / cart.rating_count
+  let out = `<span class="stars" title="${average.toFixed(1)} / 5">`
+  for (let i = 1; i <= 5; i++) {
+    let kind = "empty"
+    if (average >= i - 0.25) kind = "full"
+    else if (average >= i - 0.75) kind = "half"
+    out += `<span class="star star-${kind}"></span>`
+  }
+  return out + "</span>"
+}
+
 function cartCard(cart) {
-  let plays = cart.plays === 1 ? "1 play" : cart.plays + " plays"
+  let plays = `<span class="ico ico-plays"></span>` + (cart.plays === 1 ? "1 play" : cart.plays + " plays")
   const rating = ratingText(cart)
-  if (rating !== "") plays += " &middot; " + rating
+  if (rating !== "") plays += ` &middot; <span class="ico ico-rating"></span>` + rating
   return `<a class="card-cart" href="/c/${cart.slug}">
 <span class="cart-frame"><img src="/c/${cart.slug}.r16.png?v=${cart.updated}" alt="" width="256" height="256" loading="lazy"></span>
 <b>${escapeHtml(cart.title)}</b>
@@ -1166,7 +1188,7 @@ async function playPost(request, env, slug) {
 async function ratingBlock(env, user, cart) {
   let summary = `<p class="muted">Not enough ratings yet.</p>`
   if (cart.rating_count >= MIN_RATINGS) {
-    summary = `<p><b>${ratingText(cart)}</b> <span class="muted">from ${cart.rating_count} ratings</span></p>`
+    summary = `<p>${starRow(cart)} <b>${ratingText(cart)}</b> <span class="muted">from ${cart.rating_count} ratings</span></p>`
   }
   if (!user || user.id === cart.user_id) return `<h2 id="rating">Rating</h2>\n${summary}`
 
@@ -1223,7 +1245,7 @@ async function commentsBlock(env, user, cart, error) {
       remove = `<form class="inline" method="post" action="/comments/${c.id}/delete"><button class="link" type="submit">delete</button></form>`
     }
 
-    if (user && user.id !== c.user_id) remove += ` <a href="/report?comment=${c.id}">report</a>`
+    if (user && user.id !== c.user_id) remove += ` <a href="/report?comment=${c.id}"><span class="ico ico-report"></span>report</a>`
     if (user && user.role === "admin") remove += adminButton("hide_comment", c.id, "/c/" + cart.slug, "hide")
     list += `<div class="comment">
 <p class="muted"><a href="/u/${c.name}">${escapeHtml(c.name)}</a> &middot; ${dateText(c.created)}${stars} ${remove}</p>
@@ -1302,14 +1324,14 @@ async function userPage(request, env, name) {
   const cartCount = rows.results.length === 1 ? "1 cart" : rows.results.length + " carts"
 
   let rating = ""
-  if (count >= MIN_RATINGS) rating = ` &middot; ${(sum / count).toFixed(1)} / 5 average`
+  if (count >= MIN_RATINGS) rating = ` &middot; <span class="ico ico-rating"></span>${(sum / count).toFixed(1)} / 5 average`
 
-  const body = `<div class="banner ph"><span class="ph-label">banner_default.png</span></div>
+  const body = `<div class="banner"></div>
 <div class="creator">
-<div class="avatar ph"><span class="ph-label">avatar</span></div>
+<div class="avatar"></div>
 <div>
 <h1>${escapeHtml(creator.name)}</h1>
-<p class="muted">${cartCount} &middot; ${plays} plays${rating} &middot; joined ${dateText(creator.created)}</p>
+<p class="muted"><span class="ico ico-carts"></span>${cartCount} &middot; <span class="ico ico-plays"></span>${plays} plays${rating} &middot; <span class="ico ico-joined"></span>joined ${dateText(creator.created)}</p>
 </div>
 </div>
 <div class="description">${escapeHtml(creator.bio)}</div>

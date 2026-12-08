@@ -159,3 +159,35 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 .avatar { width: 64px; height: 64px; flex: none; }
 .admin { color: var(--c12); }
 .admin button.link { color: var(--c12); }
+
+
+.ico { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background-repeat: no-repeat; image-rendering: pixelated; }
+.ico-upload { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: 0px 0; }
+.ico-download { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -16px 0; }
+.ico-report { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -32px 0; }
+.ico-edit { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -48px 0; }
+.ico-plays { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -64px 0; }
+.ico-rating { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -80px 0; }
+.ico-carts { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -96px 0; }
+.ico-joined { background-image: url(/img/icons.png); background-size: 128px 16px; background-position: -112px 0; }
+.tab-featured { background-image: url(/img/tabs.png); background-size: 80px 16px; background-position: 0px 0; }
+.tab-new { background-image: url(/img/tabs.png); background-size: 80px 16px; background-position: -16px 0; }
+.tab-top { background-image: url(/img/tabs.png); background-size: 80px 16px; background-position: -32px 0; }
+.tab-played { background-image: url(/img/tabs.png); background-size: 80px 16px; background-position: -48px 0; }
+.tab-wip { background-image: url(/img/tabs.png); background-size: 80px 16px; background-position: -64px 0; }
+.ico-restart { background-image: url(/img/player.png); background-size: 48px 16px; background-position: 0px 0; }
+.ico-fullscreen { background-image: url(/img/player.png); background-size: 48px 16px; background-position: -16px 0; }
+.ico-pad { background-image: url(/img/player.png); background-size: 48px 16px; background-position: -32px 0; }
+.stars { display: inline-flex; gap: 2px; vertical-align: -6px; }
+.star { width: 24px; height: 24px; background: url(/img/stars.png) 0 0 / 72px 24px no-repeat; image-rendering: pixelated; }
+.star-half { background-position: -24px 0; }
+.star-empty { background-position: -48px 0; }
+.nav-logo { display: inline-block; width: 32px; height: 32px; margin-right: 8px; vertical-align: middle; background: url(/img/nav_logo.png) 0 0 / 32px 32px no-repeat; image-rendering: pixelated; }
+.avatar { background: url(/img/avatar_default.png) 0 0 / 64px 64px no-repeat; image-rendering: pixelated; }
+.banner { background: url(/img/banner_default.png) 0 0 / 640px 120px no-repeat; image-rendering: pixelated; max-width: 640px; }
+.header-art { width: 384px; height: 64px; max-width: 100%; margin-top: 16px; background-repeat: no-repeat; background-size: 384px 64px; image-rendering: pixelated; }
+.header-login { background-image: url(/img/header_login.png); }
+.header-register { background-image: url(/img/header_register.png); }
+.player-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.btn.tool { padding: 4px 10px; font-weight: normal; }
+.pad { width: 256px; height: 112px; margin: 0 0 16px; background: url(/img/snes_pad.png) 0 0 / 256px 112px no-repeat; image-rendering: pixelated; }

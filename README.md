@@ -2,6 +2,8 @@
 
 the spiritual successor to PICO-8
 
+![RICO-16: boot, code editor, sprite editor and a cart running](docs/rico16.gif)
+
 RICO-16 is a fantasy console. It's like the SNES was for the NES: PICO-8's idea,
 one generation later. You write games in Lua 5.4, make the sprites and maps in
 the built-in editors and save everything as one cart file (or a png).
