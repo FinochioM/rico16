@@ -59,4 +59,5 @@ Interface :: struct #all_or_none {
 	show_cursor: proc(show: bool),
 	set_icon: proc(pixels: []u32, width, height: int),
 	escape_down: proc() -> bool,
+	dropped: proc() -> string,
 }

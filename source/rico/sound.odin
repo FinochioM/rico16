@@ -392,3 +392,17 @@ voice_source :: proc(mem: ^Memory, n, slot: int) {
 		decode_block(mem, v)
 	}
 }
+
+adsr_curve :: proc(adsr: Adsr, out: []int, step: int) {
+	v := Voice {
+		adsr = adsr,
+		env_mode = .Attack,
+	}
+
+	for &p in out {
+		for _ in 0..<step {
+			step_env(&v)
+		}
+		p = v.env
+	}
+}

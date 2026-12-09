@@ -127,6 +127,10 @@ main :: proc() {
 		}
 		typed := pf.text_input()
 
+		if path := pf.dropped(); path != "" {
+			drop_file(con, path)
+		}
+
 		switch con.state {
 		case .Boot:
 		case .Shell:

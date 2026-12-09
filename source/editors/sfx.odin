@@ -212,6 +212,9 @@ sfx_watch :: proc(ed: ^Editors) {
 
 	ed.mem.sfx = ed.rom.sfx
 
+    ed.mem.sound_ram = ed.rom.sound_ram
+	ed.mem.slots = ed.rom.slots
+
 	c := &ed.mem.dsp.chans[0]
 	if !c.on || c.step >= rico.SFX_STEPS {
 		rico.sfx_stop(ed.mem, 0)
@@ -289,6 +292,8 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 		v := clamp((m.x - SPEED_BAR.x) / 3 + 1, 1, rico.MAX_SPEED)
 		sfx_set(ed, int(offset_of(rico.Sfx, speed)), v)
 	}
+
+	samples_update(ed)
 
 	if pressed_on(ed, label_rect(.Main, 0)) {
 		ed.sfx_row = .Vol
@@ -411,6 +416,8 @@ sfx_draw :: proc(ed: ^Editors) {
 	for c in Canvas {
 		draw_canvas(ed, c)
 	}
+
+	samples_draw(ed)
 
 	draw_piano(ed)
 }
@@ -559,6 +566,10 @@ draw_piano :: proc(ed: ^Editors) {
 sfx_status :: proc(ed: ^Editors) -> string {
 	s := &ed.rom.sfx[ed.sfx]
 	m := ed.mouse
+
+	if text, ok := samples_status(ed); ok {
+		return text
+	}
 
 	for c in Canvas {
 		row := canvas_row(ed, c)

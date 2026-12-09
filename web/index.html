@@ -27,6 +27,7 @@
 				sin: Math.sin,
 				cos: Math.cos,
 				pow: Math.pow,
+				exp: Math.exp,
 				write: (fd, ptr, len) => console.log(new TextDecoder().decode(bytes(ptr, len))),
 				rand_bytes: (ptr, len) => crypto.getRandomValues(bytes(ptr, len)),
 			};

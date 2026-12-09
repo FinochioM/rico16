@@ -25,6 +25,7 @@ INTERFACE :: platform.Interface {
 	show_cursor = show_cursor,
 	set_icon = set_icon,
 	escape_down = escape_down,
+	dropped = dropped,
 }
 
 window: ^sdl.Window
@@ -39,6 +40,8 @@ typed_len: int
 wheel: int
 shortcut_key: u8
 cursor_shown := true
+drop_path: [1024]u8
+drop_len: int
 
 REPEATS :: platform.Keys{.Backspace, .Delete, .Left, .Right, .Up, .Down, .Page_Up, .Page_Down}
 
@@ -97,6 +100,7 @@ process_events :: proc() -> bool {
 	typed_len = 0
 	wheel = 0
 	shortcut_key = 0
+	drop_len = 0
 
 	for sdl.PollEvent(&e) {
 		#partial switch e.type {
@@ -119,6 +123,10 @@ process_events :: proc() -> bool {
 				open_gamepad(e.gdevice.which)
 			case .GAMEPAD_REMOVED:
 				close_gamepad(e.gdevice.which)
+			case .DROP_FILE:
+				if e.drop.data != nil {
+					drop_len = copy(drop_path[:], string(e.drop.data))
+				}
 		}
 	}
 
@@ -398,4 +406,8 @@ set_icon :: proc(pixels: []u32, width, height: int) {
 escape_down :: proc() -> bool {
 	sdl.PumpEvents()
 	return sdl.GetKeyboardState(nil)[sdl.Scancode.ESCAPE]
+}
+
+dropped :: proc() -> string {
+	return string(drop_path[:drop_len])
 }

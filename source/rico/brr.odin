@@ -158,7 +158,7 @@ free_slot :: proc(mem: ^Memory) -> int {
 	return -1
 }
 
-add_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0) -> (addr: int, ok: bool) {
+add_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0, root := 57) -> (addr: int, ok: bool) {
 	addr = sound_used(mem)
 
 	for s in mem.slots {
@@ -172,7 +172,125 @@ add_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0) -> (addr: int,
 	}
 
 	copy(mem.sound_ram[addr:], brr)
-	set_slot(mem, slot, addr, addr + loop)
+	set_slot(mem, slot, addr, addr + loop, root)
 
 	return addr, true
+}
+
+sample_size :: proc(mem: ^Memory, slot: int) -> int {
+	s := mem.slots[slot]
+	if s == {} {
+		return 0
+	}
+
+	return sample_end(mem, int(s.start)) - int(s.start)
+}
+
+decode_sample :: proc(mem: ^Memory, slot: int, allocator := context.allocator) -> []i16 {
+	start := int(mem.slots[slot].start)
+	size := sample_size(mem, slot)
+
+	out := make([]i16, size / BRR_BLOCK * BRR_SAMPLES, allocator)
+	p1, p2: i32
+	n := 0
+
+	for addr := start; addr + BRR_BLOCK <= start + size; addr += BRR_BLOCK {
+		header := mem.sound_ram[addr]
+		shift := uint(header >> 4)
+		filter := (header >> 2) & 3
+
+		for i in 0..<BRR_SAMPLES {
+			b := mem.sound_ram[addr + 1 + i / 2]
+			nib := i32(b >> 4) if i % 2 == 0 else i32(b & 15)
+			if nib >= 8 {
+				nib -= 16
+			}
+
+			v := brr_predict(nib, shift, filter, p1, p2)
+			out[n] = i16(v)
+			n += 1
+			p2 = p1
+			p1 = v
+		}
+	}
+
+	return out
+}
+
+samples_size :: proc(mem: ^Memory) -> int {
+	total := 0
+
+	for s, i in mem.slots {
+		if s == {} {
+			continue
+		}
+
+		shared := false
+		for j in 0..<i {
+			if mem.slots[j] != {} && mem.slots[j].start == s.start {
+				shared = true
+			}
+		}
+
+		if !shared {
+			total += sample_size(mem, i)
+		}
+	}
+
+	return total
+}
+
+sound_compact :: proc(mem: ^Memory) {
+	old := mem.slots
+	done: [MAX_SLOTS]bool
+	at := 0
+
+	for {
+		next := -1
+		for s, i in old {
+			if s != {} && !done[i] && (next < 0 || s.start < old[next].start) {
+				next = i
+			}
+		}
+
+		if next < 0 {
+			break
+		}
+
+		start := int(old[next].start)
+		size := sample_end(mem, start) - start
+		copy(mem.sound_ram[at:], mem.sound_ram[start:start + size])
+
+		for s, i in old {
+			if s != {} && s.start == old[next].start {
+				loop := clamp(at + int(s.loop) - start, 0, SOUND_RAM - 1)
+				mem.slots[i] = {start = u16(at), loop = u16(loop), root = s.root}
+				done[i] = true
+			}
+		}
+
+		at += size
+	}
+
+	for &b in mem.sound_ram[at:] {
+		b = 0
+	}
+}
+
+replace_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0, root := 57) -> (addr: int, ok: bool) {
+	if slot < 0 || slot >= MAX_SLOTS {
+		return
+	}
+
+	old := mem.slots[slot]
+	mem.slots[slot] = {}
+
+	used := samples_size(mem)
+	if used + len(brr) > SOUND_RAM {
+		mem.slots[slot] = old
+		return used, false
+	}
+
+	sound_compact(mem)
+	return add_sample(mem, brr, slot, loop, root)
 }
