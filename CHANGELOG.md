@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+sound chip similar to the one on the SNES (8voices, 32khz stereo, 64kb ram)
+samples are real brr, 32 sample slots.
+echo in sound  ram like the snes
+brought back sfx editor, completely rewrote and redesigned.
+cart size upgraded from 64KB to 128KB
+png carts upgraded to 512x512
+
 ## 0.2.0
 version number in the window title, shell and command `rico16 --version`
 boot screen with a poorly made animation and logo.

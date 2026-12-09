@@ -18,7 +18,7 @@
 
 <main class="wrap">
 <h1>RICO-16</h1>
-<p class="muted">v0.2 &middot; this page is for v0.2, things will change</p>
+<p class="muted">v0.3 &middot; this page is for v0.3, things will change</p>
 
 <ul class="toc">
   <li><a href="#welcome">Welcome</a></li>
@@ -80,8 +80,9 @@ end</pre>
 <tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale. The sheet is 256x512 pixels.</td></tr>
 <tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
 <tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start, select. Keyboard is player 1, gamepads work too.</td></tr>
+<tr><td>SOUND</td><td>A sound chip like the SNES one: 8 voices, 32 kHz stereo, 64 KB of sound RAM for BRR samples and echo, 32 sample slots, ADSR, noise, echo. 64 sfx.</td></tr>
 <tr><td>CODE</td><td>Lua 5.4, 16,384 tokens.</td></tr>
-<tr><td>CART</td><td>64 KB compressed, saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
+<tr><td>CART</td><td>128 KB: 64 KB compressed for code, sprites and maps plus up to 64 KB of sound RAM. Saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
 <tr><td>SPEED</td><td>60 fps.</td></tr>
 <tr><td>EXPORT</td><td>Linux, Windows and web.</td></tr>
 </table>
@@ -97,6 +98,7 @@ end</pre>
 <tr><td><code>resume</code></td><td>Go back to the running cart where you left it.</td><td><code>resume</code></td></tr>
 <tr><td><code>save</code></td><td>Save the cart. No name saves over the current file. End the name in <code>.png</code> to save a png cart with a label (Hotkey: <kbd>ctrl+s</kbd> in the editors).</td><td><code>save [name]</code><br><code>save [name.r16.png]</code></td></tr>
 <tr><td><code>export</code></td><td>Make a standalone game in <code>&lt;name&gt;_export/</code> for the computer you're on, plus a web version if the web player is next to rico16.</td><td><code>export [name]</code></td></tr>
+<tr><td><code>import</code></td><td>Put a <code>.wav</code> or <code>.brr</code> sample in sound RAM, in the first free slot or the one you give. You can also drop the file on the window.</td><td><code>import &lt;file&gt; [slot]</code></td></tr>
 <tr><td><code>ls</code></td><td>List carts and folders here.</td><td><code>ls</code></td></tr>
 <tr><td><code>cd</code></td><td>Change folder. No folder prints where you are.</td><td><code>cd [folder]</code><br><code>cd ..</code></td></tr>
 <tr><td><code>cls</code></td><td>Clear the shell.</td><td><code>cls</code></td></tr>
@@ -147,6 +149,19 @@ end</pre>
 <tr><td><code class="fn">mode7line(layer, y, wx, wy, dx, dy)</code></td><td>Draw one screen row <code>y</code> of a layer: starts at map pixel <code>wx, wy</code> and moves <code>dx, dy</code> per screen pixel. For your own effects (waves, wobble, custom perspective).</td></tr>
 </table>
 
+<h3>Sound</h3>
+<table class="api">
+<tr><td><code class="fn">sfx(n, [ch], [note], [vol=15]) -&gt; ch</code></td><td>Play sfx <code>n</code> (0-63) on voice <code>ch</code> (0-7). Left out, it picks a free voice. <code>note</code> (0-95) overrides the sfx's base note, <code>vol</code> is 0-15. Returns the voice it used.</td></tr>
+<tr><td><code class="fn">sfx(-1, [ch])</code></td><td>Stop the sfx on voice <code>ch</code>, or all of them.</td></tr>
+<tr><td><code class="fn">echo(delay, [fb], [vol], [fir]) -&gt; delay</code></td><td>Set the echo. <code>delay</code> is 0-15, 16 ms each, 0 turns it off. Each step takes 2 KB of sound RAM, so it can't grow into your samples: it returns the delay you got. <code>fb</code> (feedback) and <code>vol</code> are 0-127, <code>fir</code> is the filter: 0 flat, 1 soft, 2 dark. Only sfx with the echo switch on go through it.</td></tr>
+<tr><td><code class="fn">voice(v, slot, note, [vol=64], [pan=0]) -&gt; v</code></td><td>Play sample slot <code>slot</code> (0-31, 32 is noise) on voice <code>v</code> (-1 picks one) straight on the chip, without an sfx. <code>vol</code> 0-127, <code>pan</code> -64 (left) to 64 (right).</td></tr>
+<tr><td><code class="fn">voice([v])</code></td><td>Release voice <code>v</code>, or all of them.</td></tr>
+<tr><td><code class="fn">sslot(n, start, loop, [root=57])</code></td><td>Point sample slot <code>n</code> (0-31) at BRR data in sound RAM: where it starts, where it loops back to, and the note it plays at normal speed.</td></tr>
+<tr><td><code class="fn">spoke(addr, v)</code></td><td>Write a byte to sound RAM (0-65535).</td></tr>
+<tr><td><code class="fn">speek(addr) -&gt; v</code></td><td>Read a byte from sound RAM.</td></tr>
+</table>
+<p>Notes go from 0 to 95, 57 is a-4. You make samples and sfx in the sfx editor (<kbd>F4</kbd>), they're saved with the cart.</p>
+
 <h3>Input</h3>
 <table class="api">
 <tr><td><code class="fn">btn(b, [player=0]) -&gt; bool</code></td><td>Is button <code>b</code> held down? See <a href="#buttons">button IDs</a>. Players are 0-3.</td></tr>
@@ -178,11 +193,11 @@ end</pre>
 <table>
 <tr><th>Key</th><th>What it does</th></tr>
 <tr><td><kbd>esc</kbd></td><td>Shell &harr; editors. While a cart runs: stop it and go back, even if it's stuck in a loop.</td></tr>
-<tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>Code, sprite, map editor (works from the shell and while running too).</td></tr>
-<tr><td><kbd>ctrl+1</kbd> <kbd>ctrl+2</kbd> <kbd>ctrl+3</kbd></td><td>Same, inside the editors.</td></tr>
+<tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Code, sprite, map, sfx editor (works from the shell and while running too).</td></tr>
+<tr><td><kbd>ctrl+1</kbd> <kbd>ctrl+2</kbd> <kbd>ctrl+3</kbd> <kbd>ctrl+4</kbd></td><td>Same, inside the editors.</td></tr>
 <tr><td><kbd>ctrl+r</kbd></td><td>Run the cart.</td></tr>
 <tr><td><kbd>ctrl+s</kbd></td><td>Save the cart.</td></tr>
-<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo in the code, sprite and map editors.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo in the code, sprite, map and sfx editors.</td></tr>
 <tr><td><kbd>tab</kbd> while running</td><td>Try the cart in the next screen mode. Not saved.</td></tr>
 </table>
 
@@ -212,6 +227,21 @@ end</pre>
 <tr><td>arrows, middle drag</td><td>Scroll</td></tr>
 <tr><td>layer 0-3</td><td>Pick the layer you're editing (the ones below are drawn too)</td></tr>
 </table>
+<h3>Sfx</h3>
+<p>Every sfx is 32 steps with 4 rows: volume, arp (semitones up), pitch (fine) and src (which sample slot, or noise). Each row has its own loop. Speed sets how many frames a step lasts.</p>
+<table>
+<tr><td>left click / drag</td><td>Draw the rows, pick an sfx or a sample slot</td></tr>
+<tr><td><kbd>z s x d c v</kbd>... / <kbd>q 2 w 3 e</kbd>...</td><td>Play notes (two octaves), the note you play becomes the base note</td></tr>
+<tr><td><kbd>shift+z</kbd> / <kbd>shift+x</kbd></td><td>Octave down / up</td></tr>
+<tr><td><kbd>space</kbd></td><td>Play the sfx</td></tr>
+<tr><td><kbd>left</kbd> / <kbd>right</kbd></td><td>Previous / next sfx</td></tr>
+<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd>, <kbd>delete</kbd></td><td>Copy, cut, paste, clear an sfx</td></tr>
+<tr><td>sq saw tri sin</td><td>Make a 32-sample wave in the slot, then draw it with the mouse</td></tr>
+<tr><td>root, loop</td><td>The slot's root note, and whether the sample loops (click the sample to set the loop point)</td></tr>
+<tr><td>env / echo</td><td>ADSR envelope of the sfx, or the cart's echo (dly, fb, vol, fir)</td></tr>
+<tr><td>pan, nz, echo</td><td>Pan of the sfx, noise rate, and whether it goes through the echo</td></tr>
+</table>
+<p>Drop a <code>.wav</code> or <code>.brr</code> file on the window to put it in the current slot. The bar at the top right of the sample panel is sound RAM: samples from the left, echo from the right.</p>
 
 <h2 id="color">How colour works</h2>
 <p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code>. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
@@ -229,8 +259,8 @@ end</pre>
 
 <h2 id="carts">Cart files</h2>
 <table>
-<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps and palettes. Easy to diff and keep in git.</td></tr>
-<tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 256x256 png, so it shows a label. Up to 64 KB compressed. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
+<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps, palettes, sound RAM and sfx. Easy to diff and keep in git.</td></tr>
+<tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 512x512 png, so it shows a label. Up to 128 KB. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
 <tr><td><code>.lua</code></td><td>Just code. Loads fine, saving turns it into a <code>.r16</code>.</td></tr>
 </table>
 <p>The screen mode is a line at the top of the <code>.r16</code> file: <code>mode 0</code> (256x224), <code>mode 1</code> (320x180) or <code>mode 2</code> (512x448).</p>

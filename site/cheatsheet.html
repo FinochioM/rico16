@@ -17,7 +17,7 @@
 </div></nav>
 
 <main class="wrap" style="max-width:1200px">
-<h1>RICO-16 cheatsheet <span class="muted" style="font-size:14px">v0.2 &middot; print it, it fits on one page</span></h1>
+<h1>RICO-16 cheatsheet <span class="muted" style="font-size:14px">v0.3 &middot; print it, it fits on one page</span></h1>
 
 <div class="sheet">
 <section><h3>cart</h3><pre>function _init()   -- once
@@ -30,7 +30,8 @@ function _draw()   -- after _update</pre></section>
 <tr><td>sprites</td><td>512 of 16x16</td></tr>
 <tr><td>map</td><td>4 layers, 128x128 tiles</td></tr>
 <tr><td>code</td><td>Lua 5.4, 16,384 tokens</td></tr>
-<tr><td>cart</td><td>64 KB</td></tr>
+<tr><td>sound</td><td>8 voices, 64 KB sound ram</td></tr>
+<tr><td>cart</td><td>128 KB</td></tr>
 </table></section>
 
 <section><h3>graphics</h3><pre>cls([col])
@@ -62,6 +63,15 @@ mode7(layer,x,y,[angle],
       [height],[horizon])
 mode7line(layer,y,wx,wy,dx,dy)</pre></section>
 
+<section><h3>sound</h3><pre>sfx(n,[ch],[note],[vol]) -&gt; ch
+sfx(-1,[ch])
+echo(delay,[fb],[vol],[fir])
+voice(v,slot,note,[vol],[pan])
+voice([v])
+sslot(n,start,loop,[root])
+spoke(addr,v)   speek(addr)</pre>
+<p class="muted" style="margin:4px 0 0">notes 0-95, 57 = a-4. slot 32 = noise. delay 0-15 x 16 ms.</p></section>
+
 <section><h3>input</h3><pre>btn(b,[player])
 btnp(b,[player])</pre><table>
 <tr><td>0 1 2 3</td><td>left right up down</td><td>arrows</td></tr>
@@ -78,12 +88,13 @@ btnp(b,[player])</pre><table>
 <tr><td>run / resume</td><td>run / go back to it</td></tr>
 <tr><td>save [name]</td><td>name.png = png cart</td></tr>
 <tr><td>export [name]</td><td>standalone game</td></tr>
+<tr><td>import &lt;file&gt; [slot]</td><td>.wav / .brr sample</td></tr>
 <tr><td>ls / cd / cls</td><td>files, folders, clear</td></tr>
 </table></section>
 
 <section><h3>keys</h3><table>
 <tr><td>esc</td><td>shell / editors / stop</td></tr>
-<tr><td>F1 F2 F3</td><td>code, sprite, map</td></tr>
+<tr><td>F1 F2 F3 F4</td><td>code, sprite, map, sfx</td></tr>
 <tr><td>ctrl+r</td><td>run</td></tr>
 <tr><td>ctrl+s</td><td>save</td></tr>
 <tr><td>tab</td><td>(running) next screen mode</td></tr>

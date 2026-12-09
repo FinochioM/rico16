@@ -22,9 +22,10 @@ the built-in editors and save everything as one cart file (or a png).
 | Colours | 16 palettes of 16 colours, every sprite picks one |
 | Sprites | 512 of 16x16, flip, rotate and scale |
 | Map | 4 layers up to 128x128 tiles, scroll, Mode 7 |
-| Input | 4 SNES-style pads: d-pad, A B X Y, L R, start |
+| Sound | SNES-style chip: 8 voices, 64 KB sound RAM, BRR samples, ADSR, echo |
+| Input | 4 SNES-style pads: d-pad, A B X Y, L R, start, select |
 | Code | Lua 5.4, 16,384 tokens |
-| Cart | 64 KB, as text (`.r16`) or png (`.r16.png`) |
+| Cart | 128 KB (64 KB + 64 KB sound), as text (`.r16`) or png (`.r16.png`) |
 | Export | Linux, Windows, web |
 
 ## Quick start
@@ -33,7 +34,7 @@ Run `rico16`. It boots into the shell with a hello cart loaded.
 
 ```
 run            run it, arrows move the sprite, esc stops it
-esc            open the editors (F1 code, F2 sprites, F3 map)
+esc            open the editors (F1 code, F2 sprites, F3 map, F4 sfx)
 ctrl+r         run from the editors
 save mygame    save as mygame.r16
 export mygame  make a standalone game
@@ -63,7 +64,7 @@ You can also write carts in your own editor: `load` a `.lua` or `.r16` file and
 every time you save it there, RICO-16 reloads it. `rico16 mygame.r16` loads and
 runs a cart straight away.
 
-Keyboard pad: arrows, `x` `z` = A B, `s` `a` = X Y, `q` `w` = L R, `enter` = start.
+Keyboard pad: arrows, `x` `z` = A B, `s` `a` = X Y, `q` `w` = L R, `enter` = start, `right shift` = select.
 
 ## Building
 
@@ -78,7 +79,7 @@ bash scripts/package.sh
 ```
 
 Code layout: `source/rico` is the console itself (memory, drawing, sprites,
-maps), `source/luabind` the Lua API, `source/editors` the editors,
+maps, sound chip), `source/luabind` the Lua API, `source/editors` the editors,
 `source/console` the shell and main loop, `source/backend_sdl3` the window
 and input.
 

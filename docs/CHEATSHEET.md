@@ -1,4 +1,4 @@
-# RICO-16 cheatsheet (v0.2)
+# RICO-16 cheatsheet (v0.3)
 
 Full docs: https://rico16.com/learn
 
@@ -53,6 +53,20 @@ Shapes and text use palette 0, sprites use their own.
 | `mode7(layer, x, y, [angle=0], [height=32], [horizon=64])` | Mode 7 floor |
 | `mode7line(layer, y, wx, wy, dx, dy)` | one row, for your own effects |
 
+## sound
+
+| | |
+|---|---|
+| `sfx(n, [ch], [note], [vol=15]) -> ch` | play sfx 0-63 on a voice 0-7 (free one if left out) |
+| `sfx(-1, [ch])` | stop one voice / all |
+| `echo(delay, [fb], [vol], [fir]) -> delay` | delay 0-15 (16 ms each), fb / vol 0-127, fir 0-2 |
+| `voice(v, slot, note, [vol=64], [pan=0]) -> v` | play a sample slot straight on the chip (slot 32 = noise) |
+| `voice([v])` | release one voice / all |
+| `sslot(n, start, loop, [root=57])` | set sample slot 0-31 (addresses in sound ram) |
+| `spoke(addr, v)` / `speek(addr)` | write / read sound ram (64 KB) |
+
+Notes are 0-95, 57 is a-4. Echo is on for sfx that have the echo switch on.
+
 ## input
 
 `btn(b, [player])` held, `btnp(b, [player])` just pressed (repeats when held).
@@ -69,14 +83,15 @@ Shapes and text use palette 0, sprites use their own.
 ## shell
 
 `new`, `load <cart>`, `run`, `resume`, `save [name]` (`name.png` saves a png cart),
-`export [name]`, `ls`, `cd [folder]`, `cls`, `help`.
+`export [name]`, `import <file.wav|file.brr> [slot]`, `ls`, `cd [folder]`, `cls`, `help`.
 
 ## keys
 
 | | |
 |---|---|
 | esc | shell / editors, stops a running cart |
-| F1 F2 F3 | code, sprite, map editor |
+| F1 F2 F3 F4 | code, sprite, map, sfx editor |
 | ctrl+r / ctrl+s | run / save |
-| ctrl+z / ctrl+y | undo / redo (code, sprite, map) |
+| ctrl+z / ctrl+y | undo / redo (code, sprite, map, sfx) |
+| z s x d c... q 2 w 3 e... | sfx editor: play notes, shift+z / shift+x octave, space plays |
 | tab (running) | try the next screen mode |
