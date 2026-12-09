@@ -48,7 +48,7 @@ import_file :: proc(rom: ^rico.Memory, file: string, slot_arg: int) -> (msg: str
 
 	used, added := rico.replace_sample(rom, brr, slot, loop)
 	if !added {
-		return fmt.tprintf("no room: needs %d bytes, %d free", len(brr), rico.SOUND_RAM - used), -1, false
+		return fmt.tprintf("no room: needs %d bytes, %d free", len(brr), rico.echo_start(rom) - used), -1, false
 	}
 
 	return fmt.tprintf("slot %d: %d bytes, sound ram %d / %d", slot, len(brr), rico.samples_size(rom), rico.SOUND_RAM), slot, true

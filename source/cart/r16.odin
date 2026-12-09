@@ -18,6 +18,7 @@ SECTIONS := [?]string {
 	"__lua__", "__pal__", "__gfx__", "__sprpal__",
 	"__map0__", "__map1__", "__map2__", "__map3__",
 	"__sfx__", "__music__", "__sram__", "__samples__",
+	"__echo__",
 }
 
 clear :: proc(mem: ^rico.Memory) {
@@ -52,6 +53,7 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, s
 	}
 	write_samples(&sb, mem)
 	write_sfx(&sb, mem)
+	write_echo(&sb, mem)
 
 	return strings.to_string(sb)
 }
@@ -102,7 +104,9 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 				if !v1 {
 					read_sfx(mem, line)
 				}
-		}
+			case "__echo__":
+				read_echo(mem, line)
+			}
 
 		row += 1
 	}
@@ -479,5 +483,34 @@ read_sfx :: proc(mem: ^rico.Memory, line: string) {
 		s.arp[i] = u8(unhex(f[5], i, 1))
 		s.pitch[i] = i8(unhex(f[6], i, 1) - 8)
 		s.source[i] = u8(min(unhex(f[7], i * 2, 2), rico.NOISE_SLOT))
+	}
+}
+
+@(private)
+write_echo :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+	e := mem.echo
+	if e == rico.ECHO_DEFAULT {
+		return
+	}
+
+	strings.write_string(sb, "__echo__\n")
+	hex(sb, int(e.delay), 1)
+	hex(sb, int(e.feedback), 2)
+	hex(sb, int(e.vol), 2)
+	hex(sb, int(e.fir), 1)
+	strings.write_byte(sb, '\n')
+}
+
+@(private)
+read_echo :: proc(mem: ^rico.Memory, line: string) {
+	if len(line) < 6 {
+		return
+	}
+
+	mem.echo = {
+		delay = u8(unhex(line, 0, 1)),
+		feedback = u8(min(unhex(line, 1, 2), 127)),
+		vol = u8(min(unhex(line, 3, 2), 127)),
+		fir = rico.Fir(min(unhex(line, 5, 1), len(rico.Fir) - 1)),
 	}
 }

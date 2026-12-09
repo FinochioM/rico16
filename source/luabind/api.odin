@@ -43,6 +43,7 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"sslot", l_sslot},
 		{"voice", l_voice},
 		{"sfx", l_sfx},
+		{"echo", l_echo},
 	}
 
 	for f in fns {
@@ -405,6 +406,18 @@ l_sfx :: proc "c" (L: ^lua.State) -> c.int {
 
 	ch := rico.sfx_play(mem, n, opt_int(L, 2, -1), opt_int(L, 3, -1), opt_int(L, 4, 15))
 	push_integer(L, Integer(ch))
+
+	return 1
+}
+
+@(private)
+l_echo :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	mem := get_mem(L)
+	e := mem.echo
+
+	rico.set_echo(mem, arg_int(L, 1), opt_int(L, 2, int(e.feedback)), opt_int(L, 3, int(e.vol)), opt_int(L, 4, int(e.fir)))
+	push_integer(L, Integer(mem.echo.delay))
 
 	return 1
 }

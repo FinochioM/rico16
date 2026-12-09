@@ -85,6 +85,7 @@ Editors :: struct {
 
 	sprite_undo: Art_Undo,
 	map_undo: Art_Undo,
+	echo_page: bool,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {

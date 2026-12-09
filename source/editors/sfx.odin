@@ -48,6 +48,7 @@ SELECTOR :: Rect{5, 12, 78, 31}
 SFX_CELLS :: Rect{9, 23, 69, 15}
 SPEED_BAR :: Rect{57, 14, 23, 5}
 PIANO :: Rect{16, 192, OCTAVES * OCTAVE_W, 20}
+ECHO_SWITCH :: Rect{90, 41, 18, rico.LINE_HEIGHT}
 
 canvas_rect :: proc(c: Canvas) -> Rect {
 	switch c {
@@ -197,9 +198,7 @@ sfx_put_all :: proc(ed: ^Editors, s: rico.Sfx) {
 
 sfx_preview :: proc(ed: ^Editors, note: int) {
 	mem := ed.mem
-	mem.sound_ram = ed.rom.sound_ram
-	mem.slots = ed.rom.slots
-	mem.sfx = ed.rom.sfx
+	rico.sound_sync(mem, ed.rom)
 
 	rico.sfx_play(mem, ed.sfx, 0, note)
 	ed.playing = true
@@ -210,10 +209,7 @@ sfx_watch :: proc(ed: ^Editors) {
 		return
 	}
 
-	ed.mem.sfx = ed.rom.sfx
-
-    ed.mem.sound_ram = ed.rom.sound_ram
-	ed.mem.slots = ed.rom.slots
+	rico.sound_sync(ed.mem, ed.rom)
 
 	c := &ed.mem.dsp.chans[0]
 	if !c.on || c.step >= rico.SFX_STEPS {
@@ -306,6 +302,10 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 	}
 	if pressed_on(ed, switch_rect(.Pitch)) {
 		sfx_set(ed, int(offset_of(rico.Sfx, coarse)), 0 if s.coarse else 1)
+	}
+
+	if pressed_on(ed, ECHO_SWITCH) {
+		sfx_set(ed, int(offset_of(rico.Sfx, echo)), 0 if s.echo else 1)
 	}
 
 	for c in Canvas {
@@ -435,6 +435,7 @@ draw_canvas :: proc(ed: ^Editors, c: Canvas) {
 	case .Main:
 		text_button(ed, label_rect(c, 0), "vol", row == .Vol)
 		text_button(ed, label_rect(c, 1), "src", row == .Source)
+		text_button(ed, ECHO_SWITCH, "echo", s.echo)
 	case .Arp:
 		rico.print(mem, "arp", cr.x + 3, cr.y + 2, DIM)
 		text_button(ed, switch_rect(c), "down", s.arp_down)

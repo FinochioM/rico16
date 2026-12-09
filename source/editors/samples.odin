@@ -7,7 +7,9 @@ import "rico16:rico"
 WAVE_LEN :: 32
 WAVE_LEVELS :: 16
 WAVE_ROOT :: 71
-CURVE_STEP :: 1000
+CURVE_STEP :: 1333
+ECHO_CURVE_MS :: 1000
+ECHO_MS :: 16
 
 Shape :: enum u8 {
 	Square, Saw, Triangle, Sine,
@@ -21,7 +23,9 @@ SHAPE_NAMES := [Shape]string {
 }
 
 Field :: enum u8 {
-	Attack, Decay, Sustain, Rate, Pan, Noise,
+	Attack, Decay, Sustain, Rate,
+	Delay, Feedback, Volume, Fir,
+	Pan, Noise,
 }
 
 FIELD_NAMES := [Field]string {
@@ -29,8 +33,18 @@ FIELD_NAMES := [Field]string {
 	.Decay = "dec",
 	.Sustain = "sus",
 	.Rate = "rate",
+	.Delay = "dly",
+	.Feedback = "fb",
+	.Volume = "vol",
+	.Fir = "fir",
 	.Pan = "pan",
 	.Noise = "nz",
+}
+
+FIR_NAMES := [rico.Fir]string {
+	.Flat = "flat",
+	.Soft = "soft",
+	.Dark = "dark",
 }
 
 SAMPLE_PANEL :: Rect{5, 48, 78, 93}
@@ -40,7 +54,9 @@ ROOT_DOWN :: Rect{26, 125, 5, rico.LINE_HEIGHT}
 ROOT_UP :: Rect{44, 125, 5, rico.LINE_HEIGHT}
 LOOP_SWITCH :: Rect{57, 125, 14, rico.LINE_HEIGHT}
 INSTRUMENT :: Rect{5, 146, 78, 41}
-CURVE :: Rect{9, 148, 64, 16}
+CURVE :: Rect{9, 148, 48, 16}
+ENV_TAB :: Rect{62, 148, 12, rico.LINE_HEIGHT}
+ECHO_TAB :: Rect{62, 157, 16, rico.LINE_HEIGHT}
 
 slot_rect :: proc(i: int) -> Rect {
 	return {9 + i % 8 * 8, 95 + i / 8 * 7, 7, 6}
@@ -55,7 +71,25 @@ field_rect :: proc(f: Field) -> Rect {
 		return {90, 23 + (int(f) - int(Field.Pan)) * 9, 32, rico.LINE_HEIGHT}
 	}
 
-	return {8 + int(f) % 2 * 38, 167 + int(f) / 2 * 9, 33, rico.LINE_HEIGHT}
+	i := int(f)
+	if f >= .Delay {
+		i -= int(Field.Delay)
+	}
+
+	return {8 + i % 2 * 38, 167 + i / 2 * 9, 33, rico.LINE_HEIGHT}
+}
+
+field_shown :: proc(ed: ^Editors, f: Field) -> bool {
+	switch f {
+	case .Attack, .Decay, .Sustain, .Rate:
+		return !ed.echo_page
+	case .Delay, .Feedback, .Volume, .Fir:
+		return ed.echo_page
+	case .Pan, .Noise:
+		return true
+	}
+
+	return false
 }
 
 arrow_rect :: proc(f: Field, up: bool) -> Rect {
@@ -83,12 +117,23 @@ field_offset :: proc(f: Field) -> int {
 		return int(offset_of(rico.Sfx, pan))
 	case .Noise:
 		return int(offset_of(rico.Sfx, noise_rate))
+	case .Delay:
+		return int(offset_of(rico.Echo, delay))
+	case .Feedback:
+		return int(offset_of(rico.Echo, feedback))
+	case .Volume:
+		return int(offset_of(rico.Echo, vol))
+	case .Fir:
+		return int(offset_of(rico.Echo, fir))
 	}
 
 	return 0
 }
 
-field_value :: proc(s: ^rico.Sfx, f: Field) -> int {
+field_value :: proc(ed: ^Editors, f: Field) -> int {
+	s := &ed.rom.sfx[ed.sfx]
+	e := ed.rom.echo
+
 	switch f {
 	case .Attack:
 		return int(s.adsr.attack)
@@ -102,6 +147,14 @@ field_value :: proc(s: ^rico.Sfx, f: Field) -> int {
 		return int(s.pan)
 	case .Noise:
 		return int(s.noise_rate)
+	case .Delay:
+		return int(e.delay)
+	case .Feedback:
+		return int(e.feedback)
+	case .Volume:
+		return int(e.vol)
+	case .Fir:
+		return int(e.fir)
 	}
 
 	return 0
@@ -117,6 +170,12 @@ field_range :: proc(f: Field) -> (lo, hi, step: int) {
 		return 0, 31, 1
 	case .Pan:
 		return -64, 64, 8
+	case .Delay:
+		return 0, rico.MAX_DELAY, 1
+	case .Feedback, .Volume:
+		return 0, 127, 8
+	case .Fir:
+		return 0, len(rico.Fir) - 1, 1
 	}
 
 	return 0, 0, 1
@@ -250,8 +309,13 @@ new_wave :: proc(ed: ^Editors, shape: Shape) {
 @(private)
 samples_update :: proc(ed: ^Editors) {
 	m := ed.mouse
-	s := &ed.rom.sfx[ed.sfx]
 	slot := current_slot(ed)
+	if pressed_on(ed, ENV_TAB) {
+		ed.echo_page = false
+	}
+	if pressed_on(ed, ECHO_TAB) {
+		ed.echo_page = true
+	}
 
 	for i in 0..<rico.MAX_SLOTS {
 		if pressed_on(ed, slot_rect(i)) {
@@ -266,14 +330,25 @@ samples_update :: proc(ed: ^Editors) {
 	}
 
 	for f in Field {
+		if !field_shown(ed, f) {
+			continue
+		}
+
 		lo, hi, step := field_range(f)
-		v := field_value(s, f)
+		v := field_value(ed, f)
+
+		if f == .Delay {
+			hi = rico.max_delay(ed.rom)
+		}
 
 		if pressed_on(ed, arrow_rect(f, false)) {
-			sfx_set(ed, field_offset(f), clamp(v - step, lo, hi))
+			field_set(ed, f, clamp(v - step, lo, max(hi, v)))
 		}
 		if pressed_on(ed, arrow_rect(f, true)) {
-			sfx_set(ed, field_offset(f), clamp(v + step, lo, hi))
+			if v >= hi && f == .Delay && v < rico.MAX_DELAY {
+				set_status(ed, "sound ram is full")
+			}
+			field_set(ed, f, clamp(v + step, lo, max(hi, v)))
 		}
 	}
 
@@ -346,7 +421,6 @@ draw_samples_of :: proc(ed: ^Editors, slot: int, r: Rect, col: u8) {
 @(private)
 samples_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
-	s := &ed.rom.sfx[ed.sfx]
 	slot := current_slot(ed)
 
 	inset(ed, SAMPLE_PANEL)
@@ -408,7 +482,7 @@ samples_draw :: proc(ed: ^Editors) {
 		draw_slot(ed, slot)
 	}
 
-	draw_instrument(ed, s)
+	draw_instrument(ed)
 }
 
 @(private)
@@ -459,7 +533,6 @@ draw_slot :: proc(ed: ^Editors, slot: int) {
 	}
 }
 
-@(private)
 draw_meter :: proc(ed: ^Editors) {
 	mem := ed.mem
 	r := RAM_METER
@@ -471,6 +544,7 @@ draw_meter :: proc(ed: ^Editors) {
 		w := (used * img.w + rico.SOUND_RAM - 1) / rico.SOUND_RAM
 		rico.blit(mem, img, r.x, r.y, 0, 0, img.w, h)
 		rico.blit(mem, img, r.x, r.y, 0, h, w, h)
+		draw_echo_part(ed)
 		return
 	}
 
@@ -479,16 +553,88 @@ draw_meter :: proc(ed: ^Editors) {
 	if w > 0 {
 		rico.rectfill(mem, r.x, r.y, r.x + w - 1, r.y + r.h - 1, ON)
 	}
+
+	draw_echo_part(ed)
 }
 
 @(private)
-draw_instrument :: proc(ed: ^Editors, s: ^rico.Sfx) {
+draw_echo_part :: proc(ed: ^Editors) {
+	r := RAM_METER
+	size := rico.echo_size(ed.rom.echo)
+	if size == 0 {
+		return
+	}
+
+	w := (size * r.w + rico.SOUND_RAM - 1) / rico.SOUND_RAM
+	rico.rectfill(ed.mem, r.x + r.w - w, r.y, r.x + r.w - 1, r.y + r.h - 1, LED_COLORS[.Pitch][0])
+}
+
+@(private)
+draw_instrument :: proc(ed: ^Editors) {
 	mem := ed.mem
 	c := CURVE
-	colors := LED_COLORS[.Vol]
 
 	inset(ed, INSTRUMENT)
 	rico.rect(mem, c.x - 1, c.y - 1, c.x + c.w, c.y + c.h, LED_OFF)
+
+	text_button(ed, ENV_TAB, "env", !ed.echo_page)
+	text_button(ed, ECHO_TAB, "echo", ed.echo_page)
+
+	if ed.echo_page {
+		draw_echo_curve(ed)
+	} else {
+		draw_env_curve(ed)
+	}
+
+	for f in Field {
+		if !field_shown(ed, f) {
+			continue
+		}
+
+		r := field_rect(f)
+		up := arrow_rect(f, true)
+		value := fmt.tprintf("%d", field_value(ed, f))
+
+		rico.print(mem, FIELD_NAMES[f], r.x, r.y, DIM)
+		text_button(ed, arrow_rect(f, false), "<", false)
+		text_button(ed, up, ">", false)
+		rico.print(mem, value, up.x - 2 - rico.text_width(mem, value), r.y, TEXT)
+	}
+}
+
+@(private)
+draw_echo_curve :: proc(ed: ^Editors) {
+	e := ed.rom.echo
+	c := CURVE
+	colors := LED_COLORS[.Pitch]
+	bottom := c.y + c.h - 1
+
+	if e.delay == 0 {
+		return
+	}
+
+	step := int(e.delay) * ECHO_MS
+	amp := f64(e.vol) / 128
+
+	for t := step; t < ECHO_CURVE_MS; t += step {
+		h := int(amp * f64(c.h))
+		if h == 0 {
+			break
+		}
+
+		x := c.x + t * c.w / ECHO_CURVE_MS
+		rico.line(ed.mem, x, bottom, x, bottom - h + 1, colors[0])
+		rico.pset(ed.mem, x, bottom - h + 1, colors[1])
+		amp *= f64(e.feedback) / 128
+	}
+}
+
+@(private)
+draw_env_curve :: proc(ed: ^Editors) {
+	mem := ed.mem
+	s := &ed.rom.sfx[ed.sfx]
+	c := CURVE
+	colors := LED_COLORS[.Vol]
 
 	points: [CURVE.w]int
 	rico.adsr_curve(s.adsr, points[:], CURVE_STEP)
@@ -502,17 +648,6 @@ draw_instrument :: proc(ed: ^Editors, s: ^rico.Sfx) {
 		bottom := c.y + c.h - 1
 		rico.line(mem, c.x + x, bottom, c.x + x, bottom - h + 1, colors[0])
 		rico.pset(mem, c.x + x, bottom - h + 1, colors[1])
-	}
-
-	for f in Field {
-		r := field_rect(f)
-		up := arrow_rect(f, true)
-		value := fmt.tprintf("%d", field_value(s, f))
-
-		rico.print(mem, FIELD_NAMES[f], r.x, r.y, DIM)
-		text_button(ed, arrow_rect(f, false), "<", false)
-		text_button(ed, up, ">", false)
-		rico.print(mem, value, up.x - 2 - rico.text_width(mem, value), r.y, TEXT)
 	}
 }
 
@@ -535,11 +670,12 @@ slot_info :: proc(ed: ^Editors, slot: int) -> string {
 @(private)
 samples_status :: proc(ed: ^Editors) -> (string, bool) {
 	m := ed.mouse
-	s := &ed.rom.sfx[ed.sfx]
 	slot := current_slot(ed)
 
 	if inside(ed, RAM_METER) {
-		return fmt.tprintf("sound ram %d / %d", rico.samples_size(ed.rom), rico.SOUND_RAM), true
+		used := rico.samples_size(ed.rom)
+		echo := rico.echo_size(ed.rom.echo)
+		return fmt.tprintf("sound ram %d / %d   echo %d", used + echo, rico.SOUND_RAM, echo), true
 	}
 
 	for i in 0..<rico.MAX_SLOTS {
@@ -558,10 +694,29 @@ samples_status :: proc(ed: ^Editors) -> (string, bool) {
 	}
 
 	for f in Field {
-		if inside(ed, field_rect(f)) {
-			return fmt.tprintf("%s %d", FIELD_NAMES[f], field_value(s, f)), true
+		if !field_shown(ed, f) || !inside(ed, field_rect(f)) {
+			continue
 		}
+
+		v := field_value(ed, f)
+		#partial switch f {
+		case .Delay:
+			return fmt.tprintf("dly %d   %d ms   %d bytes", v, v * ECHO_MS, v * rico.ECHO_STEP), true
+		case .Fir:
+			return fmt.tprintf("fir %s", FIR_NAMES[rico.Fir(v)]), true
+		}
+		return fmt.tprintf("%s %d", FIELD_NAMES[f], v), true
 	}
 
 	return "", false
+}
+
+@(private)
+field_set :: proc(ed: ^Editors, f: Field, v: int) {
+	if f >= .Delay && f <= .Fir {
+		art_set(ed, &ed.sfx_undo, .Echo, 0, field_offset(f), v)
+		return
+	}
+
+	sfx_set(ed, field_offset(f), v)
 }
