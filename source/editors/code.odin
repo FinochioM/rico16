@@ -61,6 +61,7 @@ set_code :: proc(ed: ^Editors, code: string) {
 	clear_snapshots(&ce.redo)
 	art_clear(&ed.sprite_undo)
 	art_clear(&ed.map_undo)
+	art_clear(&ed.sfx_undo)
 
 	index_lines(ce)
 }

@@ -35,7 +35,7 @@ TAB_KEYS := [Tab]platform.Key {
 	.Music = .F5,
 }
 
-TABS_OFF :: bit_set[Tab]{.Sfx, .Music}
+TABS_OFF :: bit_set[Tab]{.Music}
 
 Action :: enum u8 {
 	None, Save, Run, Copy,
@@ -72,6 +72,11 @@ Editors :: struct {
 	map_x, map_y: int,
 
 	sfx: int,
+	sfx_row: Sfx_Row,
+	sfx_clip: rico.Sfx,
+	sfx_copied: bool,
+	playing: bool,
+	sfx_undo: Art_Undo,
 
 	skin: [Part]rico.Image,
 	skin_loaded: int,
@@ -95,6 +100,7 @@ destroy :: proc(ed: ^Editors) {
 	code_destroy(&ed.code)
 	art_destroy(&ed.sprite_undo)
 	art_destroy(&ed.map_undo)
+	art_destroy(&ed.sfx_undo)
 	skin_destroy(ed)
 	delete(ed.status)
 	free(ed.mem)
@@ -118,6 +124,7 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		ed.status_left -= 1
 	}
 
+	sfx_watch(ed)
 
 	switch input.shortcut {
 	case 's':
@@ -155,7 +162,9 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 		sprite_update(ed, input)
 	case .Map:
 		map_update(ed, input)
-	case .Sfx, .Music:
+	case .Sfx:
+		sfx_update(ed, input)
+	case .Music:
 	}
 
 	return .None
@@ -181,7 +190,9 @@ draw :: proc(ed: ^Editors) {
 		sprite_draw(ed)
 	case .Map:
 		map_draw(ed)
-	case .Sfx, .Music:
+	case .Sfx:
+		sfx_draw(ed)
+	case .Music:
 	}
 
 	if ed.tab == .Code && ed.mouse.y >= BAR_H && ed.mouse.y < h - BAR_H {
@@ -243,7 +254,9 @@ status_text :: proc(ed: ^Editors) -> string {
 			return fmt.tprintf("x %d y %d   tile %d", cx, cy, ed.sprite)
 		}
 		return fmt.tprintf("tile %d   layer %d", ed.sprite, ed.layer)
-	case .Sfx, .Music:
+	case .Sfx:
+		return sfx_status(ed)
+	case .Music:
 	}
 
 	return ""
@@ -251,6 +264,7 @@ status_text :: proc(ed: ^Editors) -> string {
 
 stop_sound :: proc(ed: ^Editors) {
 	rico.sound_stop(ed.mem)
+	ed.playing = false
 }
 
 @(private)

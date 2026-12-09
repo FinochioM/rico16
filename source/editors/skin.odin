@@ -5,7 +5,7 @@ import "rico16:rico"
 
 Part :: enum u8 {
 	Cursor, Topbar, Statusbar, Tabs, Button, Icons,
-	Waves, Fx, Panel, Select, Pixel, Swatch, Mouse,
+	Piano, Rows, Sfx_Icons, Panel, Select, Pixel, Swatch, Mouse,
     Layout_Code, Layout_Sprite, Layout_Map, Layout_Sfx, Layout_Music,
 }
 
@@ -24,8 +24,9 @@ GRID := [Part][2]int {
 	.Tabs = {5, 2},
 	.Button = {1, 3},
 	.Icons = {10, 2},
-	.Waves = {8, 2},
-	.Fx = {8, 2},
+	.Piano = {1, 2},
+	.Rows = {4, 2},
+	.Sfx_Icons = {8, 2},
 	.Panel = {1, 1},
 	.Select = {1, 1},
 	.Pixel = {1, 1},
@@ -74,10 +75,12 @@ skin_file :: proc(p: Part) -> []u8 {
 		return ui_file("button.png")
 	case .Icons:
 		return ui_file("icons.png")
-	case .Waves:
-		return ui_file("waves.png")
-	case .Fx:
-		return ui_file("fx.png")
+	case .Piano:
+		return ui_file("piano.png")
+	case .Rows:
+		return ui_file("rows.png")
+	case .Sfx_Icons:
+		return ui_file("sfx_icons.png")
 	case .Panel:
 		return ui_file("panel.png")
 	case .Select:
