@@ -31,6 +31,7 @@ Memory :: struct {
 	sound_ram: [SOUND_RAM]u8,
 	slots: [MAX_SLOTS]Sample_Slot,
 	dsp: Dsp,
+	sfx: [MAX_SFX]Sfx,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {

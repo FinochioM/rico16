@@ -60,6 +60,9 @@ Dsp :: struct {
 	noise: i32,
 	noise_rate: int,
 	noise_tick: int,
+
+	chans: [VOICES]Sfx_Channel,
+	tick: int,
 }
 
 @(private)
@@ -91,6 +94,7 @@ make_gauss :: proc "contextless" () {
 reset_sound :: proc(mem: ^Memory) {
 	mem.sound_ram = {}
 	mem.slots = {}
+	reset_sfx(mem)
 	sound_stop(mem)
 }
 
@@ -114,8 +118,8 @@ set_noise :: proc(mem: ^Memory, rate: int) {
 	mem.dsp.noise_rate = clamp(rate, 0, 31)
 }
 
-note_pitch :: proc(note, root: int) -> int {
-	p := f64(PITCH_ONE) * math.pow(2, f64(note - root) / 12)
+note_pitch :: proc(note, root: int, fine := 0) -> int {
+	p := f64(PITCH_ONE) * math.pow(2, f64(note - root) / 12 + f64(fine) / 192)
 	return clamp(int(p), 0, MAX_PITCH)
 }
 
@@ -154,6 +158,7 @@ key_on :: proc(mem: ^Memory, voice, slot, note: int, vol := 127, pan := 0, adsr 
 	if n < 0 {
 		n = pick_voice(mem)
 	}
+	mem.dsp.chans[n].on = false
 
 	v := &mem.dsp.voices[n]
 	v^ = {}
@@ -167,10 +172,7 @@ key_on :: proc(mem: ^Memory, voice, slot, note: int, vol := 127, pan := 0, adsr 
 		decode_block(mem, v)
 	}
 
-	level := clamp(vol, 0, 127)
-	p := clamp(pan, -64, 64)
-	v.vol_l = level * min(64, 64 - p) / 64
-	v.vol_r = level * min(64, 64 + p) / 64
+	set_volume(v, vol, pan)
 
 	v.adsr = adsr
 	v.env_mode = .Attack
@@ -354,6 +356,11 @@ voice_sample :: proc(mem: ^Memory, v: ^Voice) -> (l, r: i32) {
 
 mix :: proc(mem: ^Memory, out: []f32) {
 	for i := 0; i + 1 < len(out); i += 2 {
+		mem.dsp.tick += TICK_RATE
+		if mem.dsp.tick >= SAMPLE_RATE {
+			mem.dsp.tick -= SAMPLE_RATE
+			sfx_tick(mem)
+		}
 		step_noise(&mem.dsp)
 
 		l, r: i32
@@ -382,4 +389,33 @@ sound_peek :: proc(mem: ^Memory, addr: int) -> u8 {
 	}
 
 	return mem.sound_ram[addr]
+}
+
+set_volume :: proc(v: ^Voice, vol, pan: int) {
+	level := clamp(vol, 0, 127)
+	p := clamp(pan, -64, 64)
+	v.vol_l = level * min(64, 64 - p) / 64
+	v.vol_r = level * min(64, 64 + p) / 64
+}
+
+voice_set :: proc(mem: ^Memory, n, note, fine, vol, pan: int) {
+	v := &mem.dsp.voices[n]
+	if !v.noise {
+		v.pitch = note_pitch(note, int(mem.slots[v.slot].root), fine)
+	}
+
+	set_volume(v, vol, pan)
+}
+
+voice_source :: proc(mem: ^Memory, n, slot: int) {
+	v := &mem.dsp.voices[n]
+	v.slot = slot
+	v.noise = slot == NOISE_SLOT
+
+	if !v.noise {
+		v.addr = int(mem.slots[slot].start)
+		v.p1 = 0
+		v.p2 = 0
+		decode_block(mem, v)
+	}
 }

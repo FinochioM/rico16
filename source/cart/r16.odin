@@ -6,7 +6,9 @@ import "core:strconv"
 import "core:strings"
 import "rico16:rico"
 
-HEADER :: "rico16 cart 1"
+HEADER :: "rico16 cart 2"
+HEADER_V1 :: "rico16 cart 1"
+SRAM_LINE :: 64
 
 SHEET_W :: rico.SHEET_COLS * rico.SPRITE_SIZE
 SHEET_H :: rico.MAX_SPRITES / rico.SHEET_COLS * rico.SPRITE_SIZE
@@ -15,7 +17,7 @@ SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 SECTIONS := [?]string {
 	"__lua__", "__pal__", "__gfx__", "__sprpal__",
 	"__map0__", "__map1__", "__map2__", "__map3__",
-	"__sfx__", "__music__",
+	"__sfx__", "__music__", "__sram__", "__samples__",
 }
 
 clear :: proc(mem: ^rico.Memory) {
@@ -45,6 +47,9 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator) -
 	write_gfx(&sb, mem)
 	write_sprpal(&sb, mem)
 	write_maps(&sb, mem)
+	write_sram(&sb, mem)
+	write_samples(&sb, mem)
+	write_sfx(&sb, mem)
 
 	return strings.to_string(sb)
 }
@@ -53,9 +58,11 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 	rest := text
 
 	header, _ := strings.split_lines_iterator(&rest)
-	if strings.trim_space(header) != HEADER {
+	header = strings.trim_space(header)
+	if header != HEADER && header != HEADER_V1 {
 		return
 	}
+	v1 := header == HEADER_V1
 
 	clear(mem)
 	mem.mode = .Standard
@@ -85,6 +92,14 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 				read_sprpal(mem, line, row)
 			case "__map0__", "__map1__", "__map2__", "__map3__":
 				read_map(mem, int(section[5] - '0'), line, row)
+			case "__sram__":
+				read_sram(mem, line, row)
+			case "__samples__":
+				read_sample(mem, line, row)
+			case "__sfx__":
+				if !v1 {
+					read_sfx(mem, line)
+				}
 		}
 
 		row += 1
@@ -282,5 +297,185 @@ read_map :: proc(mem: ^rico.Memory, layer: int, line: string, row: int) {
 
 	for x in 0..<len(line) / 3 {
 		rico.mset(mem, layer, x, row - 1, unhex(line, x * 3, 3))
+	}
+}
+
+@(private)
+write_sram :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+	last := -1
+
+	for b, i in mem.sound_ram {
+		if b != 0 {
+			last = i
+		}
+	}
+
+	if last < 0 {
+		return
+	}
+
+	strings.write_string(sb, "__sram__\n")
+	for start := 0; start <= last; start += SRAM_LINE {
+		for b in mem.sound_ram[start:min(start + SRAM_LINE, last + 1)] {
+			hex(sb, int(b), 2)
+		}
+
+		strings.write_byte(sb, '\n')
+	}
+}
+
+@(private)
+read_sram :: proc(mem: ^rico.Memory, line: string, row: int) {
+	for i in 0..<len(line) / 2 {
+		addr := row * SRAM_LINE + i
+		if addr >= rico.SOUND_RAM {
+			return
+		}
+
+		mem.sound_ram[addr] = u8(unhex(line, i * 2, 2))
+	}
+}
+
+@(private)
+write_samples :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+	last := -1
+
+	for s, i in mem.slots {
+		if s != {} {
+			last = i
+		}
+	}
+
+	if last < 0 {
+		return
+	}
+
+	strings.write_string(sb, "__samples__\n")
+	for s in mem.slots[:last + 1] {
+		hex(sb, int(s.start), 4)
+		strings.write_byte(sb, ' ')
+		hex(sb, int(s.loop), 4)
+		strings.write_byte(sb, ' ')
+		hex(sb, int(s.root), 2)
+		strings.write_byte(sb, '\n')
+	}
+}
+
+@(private)
+read_sample :: proc(mem: ^rico.Memory, line: string, row: int) {
+	f := strings.fields(line, context.temp_allocator)
+	if len(f) < 3 {
+		return
+	}
+
+	rico.set_slot(mem, row, unhex(f[0], 0, 4), unhex(f[1], 0, 4), unhex(f[2], 0, 2))
+}
+
+@(private)
+write_sfx :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+	wrote := false
+
+	for &s, n in mem.sfx {
+		if s == rico.SFX_DEFAULT {
+			continue
+		}
+
+		if !wrote {
+			strings.write_string(sb, "__sfx__\n")
+			wrote = true
+		}
+
+		flags := 0
+		if s.echo {
+			flags |= 1
+		}
+		if s.arp_down {
+			flags |= 2
+		}
+		if s.coarse {
+			flags |= 4
+		}
+
+		hex(sb, n, 2)
+		strings.write_byte(sb, ' ')
+		hex(sb, int(s.note), 2)
+		hex(sb, int(s.speed), 1)
+		hex(sb, int(s.pan) + 64, 2)
+		hex(sb, flags, 1)
+		strings.write_byte(sb, ' ')
+		hex(sb, int(s.adsr.attack), 1)
+		hex(sb, int(s.adsr.decay), 1)
+		hex(sb, int(s.adsr.sustain), 1)
+		hex(sb, int(s.adsr.sustain_rate), 2)
+		hex(sb, int(s.noise_rate), 2)
+		strings.write_byte(sb, ' ')
+
+		for l in s.loops {
+			hex(sb, int(l.start), 2)
+			hex(sb, int(l.size), 2)
+		}
+
+		strings.write_byte(sb, ' ')
+		for v in s.vol {
+			hex(sb, int(v), 1)
+		}
+
+		strings.write_byte(sb, ' ')
+		for v in s.arp {
+			hex(sb, int(v), 1)
+		}
+
+		strings.write_byte(sb, ' ')
+		for v in s.pitch {
+			hex(sb, int(v) + 8, 1)
+		}
+
+		strings.write_byte(sb, ' ')
+		for v in s.source {
+			hex(sb, int(v), 2)
+		}
+
+		strings.write_byte(sb, '\n')
+	}
+}
+
+@(private)
+read_sfx :: proc(mem: ^rico.Memory, line: string) {
+	f := strings.fields(line, context.temp_allocator)
+	if len(f) < 8 {
+		return
+	}
+
+	n := unhex(f[0], 0, 2)
+	if n >= rico.MAX_SFX {
+		return
+	}
+
+	s := &mem.sfx[n]
+	s.note = u8(min(unhex(f[1], 0, 2), rico.MAX_NOTE))
+	s.speed = u8(clamp(unhex(f[1], 2, 1), 1, rico.MAX_SPEED))
+	s.pan = i8(clamp(unhex(f[1], 3, 2) - 64, -64, 64))
+
+	flags := unhex(f[1], 5, 1)
+	s.echo = flags & 1 != 0
+	s.arp_down = flags & 2 != 0
+	s.coarse = flags & 4 != 0
+
+	s.adsr.attack = u8(unhex(f[2], 0, 1))
+	s.adsr.decay = u8(unhex(f[2], 1, 1) & 7)
+	s.adsr.sustain = u8(unhex(f[2], 2, 1) & 7)
+	s.adsr.sustain_rate = u8(unhex(f[2], 3, 2) & 31)
+	s.noise_rate = u8(unhex(f[2], 5, 2) & 31)
+
+	for &l, i in s.loops {
+		l.start = u8(min(unhex(f[3], i * 4, 2), rico.SFX_STEPS - 1))
+		l.size = u8(min(unhex(f[3], i * 4 + 2, 2), rico.SFX_STEPS))
+	}
+
+	for i in 0..<rico.SFX_STEPS {
+		s.vol[i] = u8(unhex(f[4], i, 1))
+		s.arp[i] = u8(unhex(f[5], i, 1))
+		s.pitch[i] = i8(unhex(f[6], i, 1) - 8)
+		s.source[i] = u8(min(unhex(f[7], i * 2, 2), rico.NOISE_SLOT))
 	}
 }
