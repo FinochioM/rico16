@@ -8,7 +8,7 @@ const FORGOT_WINDOW = 60 * 60
 const RESET_MINUTES = 60
 
 const UPLOADS_PER_DAY = 10
-const MAX_CART_BYTES = 512 * 1024
+const MAX_CART_BYTES = 2 * 1024 * 1024
 
 const PAGE_SIZE = 24
 const TABS = [
@@ -811,7 +811,9 @@ function looksLikeCart(bytes) {
   }
   if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== "IHDR") return false
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  return view.getUint32(16) === 256 && view.getUint32(20) === 256 && bytes[24] === 8 && bytes[25] === 6
+  const w = view.getUint32(16)
+  const h = view.getUint32(20)
+  return (w === 256 || w === 512) && h === w && bytes[24] === 8 && bytes[25] === 6
 }
 
 async function freeSlug(env, title) {

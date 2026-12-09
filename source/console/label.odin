@@ -7,7 +7,7 @@ import "rico16:cart"
 import "rico16:rico"
 
 make_label :: proc(path: string) -> []u32 {
-	label := make([]u32, cart.CAPACITY, context.temp_allocator)
+	label := make([]u32, cart.LABEL_W * cart.LABEL_H, context.temp_allocator)
 
 	mem := new(rico.Memory)
 	defer free(mem)

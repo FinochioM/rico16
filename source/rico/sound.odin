@@ -210,34 +210,7 @@ decode_block :: proc(mem: ^Memory, v: ^Voice) {
 			nib -= 16
 		}
 
-		s: i32
-		if shift <= 12 {
-			s = (nib << shift) >> 1
-		} else {
-			s = -2048 if nib < 0 else 0
-		}
-
-		p1 := v.p1
-		p2 := v.p2 >> 1
-
-		switch filter {
-		case 1:
-			s += p1 >> 1
-			s += -p1 >> 5
-		case 2:
-			s += p1
-			s -= p2
-			s += p2 >> 4
-			s += (p1 * -3) >> 6
-		case 3:
-			s += p1
-			s -= p2
-			s += (p1 * -13) >> 7
-			s += (p2 * 3) >> 4
-		}
-
-		s = clamp(s, -32768, 32767)
-		s = i32(i16(s << 1))
+		s := brr_predict(nib, shift, filter, v.p1, v.p2)
 
 		v.block[i] = s
 		v.p2 = v.p1

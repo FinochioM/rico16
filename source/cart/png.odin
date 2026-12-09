@@ -6,9 +6,14 @@ import "rico16:rico"
 
 LABEL_W :: 256
 LABEL_H :: 256
-CAPACITY :: LABEL_W * LABEL_H
-MAGIC :: "R16\x01"
+LABEL_SCALE :: 2
+PNG_W :: LABEL_W * LABEL_SCALE
+PNG_H :: LABEL_H * LABEL_SCALE
+CAPACITY :: 64 * 1024
+MAGIC :: "R16\x02"
+MAGIC_V1 :: "R16\x01"
 PAYLOAD_HEADER :: 12
+SOUND_HEADER :: 8
 
 Png_Error :: enum {
 	None,
@@ -18,7 +23,7 @@ Png_Error :: enum {
 }
 
 write_png :: proc(mem: ^rico.Memory, code: string, label: []u32, allocator := context.allocator) -> (data: []byte, used: int, err: Png_Error) {
-	text := write(mem, code, context.temp_allocator)
+	text := write(mem, code, context.temp_allocator, false)
 	packed := compress(transmute([]byte)text, context.temp_allocator)
 
 	used = PAYLOAD_HEADER + len(packed)
@@ -26,15 +31,24 @@ write_png :: proc(mem: ^rico.Memory, code: string, label: []u32, allocator := co
 		return nil, used, .Too_Big
 	}
 
-	payload := make([dynamic]byte, 0, used, context.temp_allocator)
+	ram := mem.sound_ram[:rico.sound_used(mem)]
+	sound := compress(ram, context.temp_allocator)
+
+	payload := make([dynamic]byte, 0, used + SOUND_HEADER + len(sound), context.temp_allocator)
 	append(&payload, MAGIC)
 	put_u32(&payload, u32(len(text)), false)
 	put_u32(&payload, u32(len(packed)), false)
 	append(&payload, ..packed)
+	put_u32(&payload, u32(len(ram)), false)
+	put_u32(&payload, u32(len(sound)), false)
+	append(&payload, ..sound)
 
-	pixels := make([]byte, CAPACITY * 4, context.temp_allocator)
-	for i in 0..<CAPACITY {
-		rgb := label[i] if i < len(label) else 0
+	pixels := make([]byte, PNG_W * PNG_H * 4, context.temp_allocator)
+	for i in 0..<PNG_W * PNG_H {
+		x := i % PNG_W / LABEL_SCALE
+		y := i / PNG_W / LABEL_SCALE
+		at := y * LABEL_W + x
+		rgb := label[at] if at < len(label) else 0
 		b := payload[i] if i < len(payload) else 0
 
 		p := pixels[i * 4:]
@@ -44,7 +58,7 @@ write_png :: proc(mem: ^rico.Memory, code: string, label: []u32, allocator := co
 		p[3] = 0xfc | b & 3
 	}
 
-	return encode_png(pixels, LABEL_W, LABEL_H, allocator), used, .None
+	return encode_png(pixels, PNG_W, PNG_H, allocator), used, .None
 }
 
 read_png :: proc(mem: ^rico.Memory, data: []byte, allocator := context.allocator) -> (code: string, err: Png_Error) {
@@ -53,18 +67,20 @@ read_png :: proc(mem: ^rico.Memory, data: []byte, allocator := context.allocator
 		return "", .Not_A_Png
 	}
 
-	if img.width != LABEL_W || img.height != LABEL_H {
+	v1 := img.width == LABEL_W && img.height == LABEL_H
+	if !v1 && (img.width != PNG_W || img.height != PNG_H) {
 		return "", .Not_A_Cart
 	}
 
 	px := img.pixels[:]
-	payload := make([]byte, CAPACITY, context.temp_allocator)
+	payload := make([]byte, img.width * img.height, context.temp_allocator)
 	for &b, i in payload {
 		p := px[i * 4:]
 		b = (p[0] & 3) << 6 | (p[1] & 3) << 4 | (p[2] & 3) << 2 | p[3] & 3
 	}
 
-	if string(payload[:4]) != MAGIC {
+	magic := string(payload[:4])
+	if magic != (MAGIC_V1 if v1 else MAGIC) {
 		return "", .Not_A_Cart
 	}
 
@@ -84,6 +100,23 @@ read_png :: proc(mem: ^rico.Memory, data: []byte, allocator := context.allocator
 		return "", .Not_A_Cart
 	}
 
+	if v1 {
+		return c, .None
+	}
+
+	at := PAYLOAD_HEADER + packed_len
+	ram_len := int(get_u32(payload[at:]))
+	sound_len := int(get_u32(payload[at + 4:]))
+	if ram_len > rico.SOUND_RAM || sound_len > len(payload) - at - SOUND_HEADER {
+		return "", .Not_A_Cart
+	}
+
+	ram, sok := decompress(payload[at + SOUND_HEADER:][:sound_len], ram_len, context.temp_allocator)
+	if !sok {
+		return "", .Not_A_Cart
+	}
+
+	copy(mem.sound_ram[:], ram)
 	return c, .None
 }
 

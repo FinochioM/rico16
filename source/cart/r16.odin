@@ -31,7 +31,7 @@ clear :: proc(mem: ^rico.Memory) {
 	rico.camera(mem, 0, 0)
 }
 
-write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator) -> string {
+write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, sram := true) -> string {
 	sb := strings.builder_make(allocator)
 
 	fmt.sbprintf(&sb, "%s\nmode %d\n", HEADER, int(mem.mode))
@@ -47,7 +47,9 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator) -
 	write_gfx(&sb, mem)
 	write_sprpal(&sb, mem)
 	write_maps(&sb, mem)
-	write_sram(&sb, mem)
+	if sram {
+		write_sram(&sb, mem)
+	}
 	write_samples(&sb, mem)
 	write_sfx(&sb, mem)
 

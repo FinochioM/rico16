@@ -62,7 +62,7 @@ shell_banner :: proc(sh: ^Shell) {
 		{"sound", fmt.tprintf("%d voices, %d KB", rico.VOICES, rico.SOUND_RAM / 1024)},
 		{"lua", "5.4"},
 		{"tokens", fmt.tprintf("%d", luabind.MAX_TOKENS)},
-		{"cart", fmt.tprintf("%d KB", cart.CAPACITY / 1024)},
+		{"cart", fmt.tprintf("%d KB", (cart.CAPACITY + rico.SOUND_RAM) / 1024)},
 	}
 
 	tab := 0

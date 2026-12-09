@@ -7,6 +7,7 @@ import "core:strings"
 import "rico16:cart"
 import "rico16:luabind"
 import "rico16:editors"
+import "rico16:rico"
 
 HELP := [?]string {
 	"new: start an empty cart",
@@ -15,6 +16,7 @@ HELP := [?]string {
 	"resume: go back to the currently running cart",
 	"save [name]: save the cart as .r16 or .r16.png with label",
 	"export [name]: make a game for this computer and the web",
+	"import <file> [slot]: put a .wav or .brr sample in sound ram",
 	"ls: list carts and folders",
 	"cd [folder]: change folder",
 	"cls: clear the shell/screen",
@@ -61,6 +63,12 @@ run_command :: proc(con: ^Console, line: string) {
 		shell_clear(sh)
 	case "export":
 		export_game(con, arg)
+	case "import":
+		if arg == "" {
+			shell_print(sh, "import what?", BAD)
+		} else {
+			import_sample(con, arg, args[2] if len(args) > 2 else "")
+		}
 	case:
 		shell_print(sh, fmt.tprintf("unknown command: %s", args[0]), BAD)
 	}
@@ -199,7 +207,7 @@ save_rom :: proc(con: ^Console, name: string) {
 			return
 		}
 		data = png
-		size = fmt.tprintf("%d / %d bytes", used, cart.CAPACITY)
+		size = fmt.tprintf("%d / %d bytes, sound %d / %d", used, cart.CAPACITY, rico.sound_used(con.rom), rico.SOUND_RAM)
 	} else {
 		data = transmute([]byte)cart.write(con.rom, con.code, context.temp_allocator)
 		size = fmt.tprintf("%d bytes", len(data))
