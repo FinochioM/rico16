@@ -32,6 +32,7 @@ Memory :: struct {
 	slots: [MAX_SLOTS]Sample_Slot,
 	dsp: Dsp,
 	sfx: [MAX_SFX]Sfx,
+	echo: Echo,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {

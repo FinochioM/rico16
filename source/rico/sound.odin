@@ -53,6 +53,7 @@ Voice :: struct {
 	env: int,
 	env_mode: Env_Mode,
 	env_tick: int,
+	echo: bool,
 }
 
 Dsp :: struct {
@@ -63,6 +64,10 @@ Dsp :: struct {
 
 	chans: [VOICES]Sfx_Channel,
 	tick: int,
+
+	echo_pos: int,
+	echo_at: int,
+	echo_hist: [FIR_LEN][2]i32,
 }
 
 @(private)
@@ -94,12 +99,17 @@ make_gauss :: proc "contextless" () {
 reset_sound :: proc(mem: ^Memory) {
 	mem.sound_ram = {}
 	mem.slots = {}
+	mem.echo = ECHO_DEFAULT
 	reset_sfx(mem)
 	sound_stop(mem)
 }
 
 sound_stop :: proc(mem: ^Memory) {
 	mem.dsp = {noise = 0x4000, noise_rate = NOISE_RATE}
+
+	for &b in mem.sound_ram[echo_start(mem):] {
+		b = 0
+	}
 }
 
 set_slot :: proc(mem: ^Memory, n, start, loop: int, root := 57) {
@@ -149,7 +159,7 @@ pick_voice :: proc(mem: ^Memory) -> int {
 	return best
 }
 
-key_on :: proc(mem: ^Memory, voice, slot, note: int, vol := 127, pan := 0, adsr := ADSR_DEFAULT) -> int {
+key_on :: proc(mem: ^Memory, voice, slot, note: int, vol := 127, pan := 0, adsr := ADSR_DEFAULT, echo := false) -> int {
 	if voice >= VOICES || slot < 0 || slot > NOISE_SLOT {
 		return -1
 	}
@@ -164,6 +174,7 @@ key_on :: proc(mem: ^Memory, voice, slot, note: int, vol := 127, pan := 0, adsr 
 	v^ = {}
 	v.slot = slot
 	v.noise = slot == NOISE_SLOT
+	v.echo = echo
 
 	if !v.noise {
 		s := mem.slots[slot]
@@ -336,12 +347,20 @@ mix :: proc(mem: ^Memory, out: []f32) {
 		}
 		step_noise(&mem.dsp)
 
-		l, r: i32
+		l, r, el, er: i32
 		for &v in mem.dsp.voices {
 			vl, vr := voice_sample(mem, &v)
 			l += vl
 			r += vr
+			if v.echo {
+				el += vl
+				er += vr
+			}
 		}
+
+		fl, fr := echo_step(mem, el, er)
+		l += fl
+		r += fr
 
 		out[i] = f32(clamp(l, -32768, 32767)) / 32768
 		out[i + 1] = f32(clamp(r, -32768, 32767)) / 32768

@@ -167,7 +167,7 @@ add_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0, root := 57) ->
 		}
 	}
 
-	if slot < 0 || slot >= MAX_SLOTS || addr + len(brr) > SOUND_RAM {
+	if slot < 0 || slot >= MAX_SLOTS || addr + len(brr) > echo_start(mem) {
 		return addr, false
 	}
 
@@ -286,7 +286,7 @@ replace_sample :: proc(mem: ^Memory, brr: []u8, slot: int, loop := 0, root := 57
 	mem.slots[slot] = {}
 
 	used := samples_size(mem)
-	if used + len(brr) > SOUND_RAM {
+	if used + len(brr) > echo_start(mem) {
 		mem.slots[slot] = old
 		return used, false
 	}

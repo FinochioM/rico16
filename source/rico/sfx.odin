@@ -150,7 +150,7 @@ sfx_apply :: proc(mem: ^Memory, ch: int, first: bool) {
 	}
 
 	if first {
-		key_on(mem, ch, source, note, level, int(s.pan), s.adsr)
+		key_on(mem, ch, source, note, level, int(s.pan), s.adsr, s.echo)
 	} else if source != c.source {
 		voice_source(mem, ch, source)
 	}
