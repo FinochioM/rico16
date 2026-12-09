@@ -1153,6 +1153,7 @@ async function homePage(request, env) {
 <p class="muted">a fantasy console for Linux and Windows. make small games in Lua with SNES-era limits and export them for desktop or the web.</p>
 <p class="muted">share your game here and anyone can play it in the browser.</p>
 <div class="buttons">
+<a class="btn" href="https://itch.io/jam/rico16-jam-1">Jam: Dec 12-21</a>
 <a class="btn" href="https://efematt.itch.io/rico16">Download</a>
 <a class="btn alt" href="/learn">Learn</a>
 <a class="btn alt" href="/upload">Upload a cart</a>
