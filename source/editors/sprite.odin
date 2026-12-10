@@ -8,17 +8,21 @@ Tool :: enum u8 {
 }
 
 ZOOM :: 8
-SWATCH :: 12
+SWATCH :: 11
+MAX_BLOCK :: 4
+BLOCK_PIXELS :: MAX_BLOCK * rico.SPRITE_SIZE
 
 CANVAS :: Rect{8, 12, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
 PEN :: Rect{144, 12, 11, 9}
 FILL :: Rect{156, 12, 11, 9}
 ERASER :: Rect{168, 12, 11, 9}
 SWATCHES :: Rect{144, 26, 4 * SWATCH, 4 * SWATCH}
-PAL_DOWN :: Rect{144, 78, 11, 9}
-PAL_UP :: Rect{181, 78, 11, 9}
-PREVIEW_X :: 200
-PREVIEW_Y :: 26
+PAL_DOWN :: Rect{144, 74, 11, 9}
+PAL_UP :: Rect{177, 74, 11, 9}
+PREVIEW :: Rect{191, 26, BLOCK_PIXELS, BLOCK_PIXELS}
+GRID_TOGGLE :: Rect{168, 104, 11, 9}
+
+SIZE_LABELS := [3]string{"16", "32", "64"}
 
 NEIGHBOURS := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 
@@ -27,20 +31,76 @@ swatch_rect :: proc(c: int) -> Rect {
 	return {SWATCHES.x + (c % 4) * SWATCH, SWATCHES.y + (c / 4) * SWATCH, SWATCH, SWATCH}
 }
 
+size_rect :: proc(i: int) -> Rect {
+	return {144 + i * 12, 92, 11, 9}
+}
+
+@(private)
+block_clamp :: proc(ed: ^Editors) {
+	col := clamp(ed.sprite % rico.SHEET_COLS, 0, rico.SHEET_COLS - ed.size)
+	row := clamp(ed.sprite / rico.SHEET_COLS, 0, SHEET_ROWS - ed.size)
+	ed.sprite = row * rico.SHEET_COLS + col
+}
+
+@(private)
+set_size :: proc(ed: ^Editors, size: int) {
+	ed.size = clamp(size, 1, MAX_BLOCK)
+	block_clamp(ed)
+}
+
+@(private)
+block_pixel :: proc(ed: ^Editors, x, y: int) -> (n, i: int) {
+	S :: rico.SPRITE_SIZE
+	n = ed.sprite + (y / S) * rico.SHEET_COLS + x / S
+	i = (y % S) * S + x % S
+	return
+}
+
+@(private)
+canvas_cell :: proc(ed: ^Editors) -> (x, y: int, ok: bool) {
+	if !inside(ed, CANVAS) {
+		return
+	}
+
+	zoom := ZOOM / ed.size
+	return (ed.mouse.x - CANVAS.x) / zoom, (ed.mouse.y - CANVAS.y) / zoom, true
+}
+
 @(private)
 sprite_update :: proc(ed: ^Editors, input: Input) {
 	k := input.keys
 	m := ed.mouse
 
-	step := 0
-	if .Left in k {step -= 1}
-	if .Right in k {step += 1}
-	if .Up in k {step -= rico.SHEET_COLS}
-	if .Down in k {step += rico.SHEET_COLS}
+	dx, dy := 0, 0
+	if .Left in k {dx -= 1}
+	if .Right in k {dx += 1}
+	if .Up in k {dy -= 1}
+	if .Down in k {dy += 1}
 
-	if step != 0 {
-		ed.sprite = clamp(ed.sprite + step, 0, rico.MAX_SPRITES - 1)
+	if dx != 0 || dy != 0 {
+		col := clamp(ed.sprite % rico.SHEET_COLS + dx, 0, rico.SHEET_COLS - 1)
+		row := clamp(ed.sprite / rico.SHEET_COLS + dy, 0, SHEET_ROWS - 1)
+		ed.sprite = row * rico.SHEET_COLS + col
+		block_clamp(ed)
 		ed.page = ed.sprite / PAGE_SPRITES
+	}
+
+	for ch in input.typed {
+		switch ch {
+		case '-':
+			set_size(ed, ed.size * 2)
+		case '=':
+			set_size(ed, ed.size / 2)
+		case 'g':
+			ed.grid = !ed.grid
+		}
+	}
+
+	if m.wheel > 0 && inside(ed, CANVAS) {
+		set_size(ed, ed.size / 2)
+	}
+	if m.wheel < 0 && inside(ed, CANVAS) {
+		set_size(ed, ed.size * 2)
 	}
 
 	u := &ed.sprite_undo
@@ -49,27 +109,18 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 		art_begin(u)
 	}
 
-	n := ed.sprite
-	s := &ed.rom.sprites[n]
-
-	if inside(ed, CANVAS) {
-		x := (m.x - CANVAS.x) / ZOOM
-		y := (m.y - CANVAS.y) / ZOOM
-		i := y * rico.SPRITE_SIZE + x
+	if x, y, ok := canvas_cell(ed); ok {
+		n, i := block_pixel(ed, x, y)
 
 		if .Right in m.buttons {
-			ed.color = s[i]
+			ed.color = ed.rom.sprites[n][i]
 		} else if .Left in m.buttons {
 			switch ed.tool {
 			case .Pen:
 				art_set(ed, u, .Pixel, n, i, int(ed.color))
 			case .Fill:
 				if clicked(ed, .Left) {
-					filled := s^
-					flood_fill(&filled, x, y, ed.color)
-					for v, j in filled {
-						art_set(ed, u, .Pixel, n, j, int(v))
-					}
+					block_fill(ed, u, x, y)
 				}
 			case .Eraser:
 				art_set(ed, u, .Pixel, n, i, 0)
@@ -81,6 +132,7 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 		ed.color = u8((m.y - SWATCHES.y) / SWATCH * 4 + (m.x - SWATCHES.x) / SWATCH)
 	}
 
+	n := ed.sprite
 	p := ed.rom.sprite_pal[n]
 	if pressed_on(ed, PAL_DOWN) {
 		art_set(ed, u, .Pal, n, 0, int((p - 1) & 15))
@@ -95,27 +147,55 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if pressed_on(ed, FILL) {
 		ed.tool = .Fill
 	}
-
 	if pressed_on(ed, ERASER) {
 		ed.tool = .Eraser
+	}
+
+	for i in 0..<len(SIZE_LABELS) {
+		if pressed_on(ed, size_rect(i)) {
+			set_size(ed, 1 << uint(i))
+		}
+	}
+	if pressed_on(ed, GRID_TOGGLE) {
+		ed.grid = !ed.grid
 	}
 
 	sheet_update(ed)
 }
 
 @(private)
-flood_fill :: proc(s: ^[rico.SPRITE_SIZE * rico.SPRITE_SIZE]u8, x, y: int, c: u8) {
-	SIZE :: rico.SPRITE_SIZE
+block_fill :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int) {
+	side := rico.SPRITE_SIZE * ed.size
+	pixels: [BLOCK_PIXELS * BLOCK_PIXELS]u8
 
-	old := s[y * SIZE + x]
+	for by in 0..<side {
+		for bx in 0..<side {
+			n, i := block_pixel(ed, bx, by)
+			pixels[by * side + bx] = ed.rom.sprites[n][i]
+		}
+	}
+
+	flood_fill(pixels[:side * side], side, x, y, ed.color)
+
+	for by in 0..<side {
+		for bx in 0..<side {
+			n, i := block_pixel(ed, bx, by)
+			art_set(ed, u, .Pixel, n, i, int(pixels[by * side + bx]))
+		}
+	}
+}
+
+@(private)
+flood_fill :: proc(s: []u8, side, x, y: int, c: u8) {
+	old := s[y * side + x]
 	if old == c {
 		return
 	}
 
-	stack: [SIZE * SIZE][2]int
+	stack: [BLOCK_PIXELS * BLOCK_PIXELS][2]int
 	top := 1
 	stack[0] = {x, y}
-	s[y * SIZE + x] = c
+	s[y * side + x] = c
 
 	for top > 0 {
 		top -= 1
@@ -123,11 +203,11 @@ flood_fill :: proc(s: ^[rico.SPRITE_SIZE * rico.SPRITE_SIZE]u8, x, y: int, c: u8
 
 		for d in NEIGHBOURS {
 			nx, ny := at.x + d.x, at.y + d.y
-			if nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || s[ny * SIZE + nx] != old {
+			if nx < 0 || ny < 0 || nx >= side || ny >= side || s[ny * side + nx] != old {
 				continue
 			}
 
-			s[ny * SIZE + nx] = c
+			s[ny * side + nx] = c
 			stack[top] = {nx, ny}
 			top += 1
 		}
@@ -137,20 +217,26 @@ flood_fill :: proc(s: ^[rico.SPRITE_SIZE * rico.SPRITE_SIZE]u8, x, y: int, c: u8
 @(private)
 sprite_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
-	m := ed.mouse
-	n := ed.sprite
-	p := ed.rom.sprite_pal[n]
-	w, h := rico.screen_size(mem)
-	screen := Rect{0, 0, w, h}
+	p := ed.rom.sprite_pal[ed.sprite]
+	zoom := ZOOM / ed.size
+	side := rico.SPRITE_SIZE * ed.size
 
-	draw_sprite(ed, n, CANVAS.x, CANVAS.y, ZOOM, CANVAS)
+	draw_block(ed, CANVAS.x, CANVAS.y, zoom, CANVAS)
 	panel(ed, CANVAS)
 
-	if inside(ed, CANVAS) {
-		x := CANVAS.x + (m.x - CANVAS.x) / ZOOM * ZOOM
-		y := CANVAS.y + (m.y - CANVAS.y) / ZOOM * ZOOM
-		if !outline(ed, .Pixel, {x, y, ZOOM, ZOOM}) {
-			rico.rect(mem, x, y, x + ZOOM - 1, y + ZOOM - 1, ACCENT)
+	if ed.grid {
+		for i in 1..<ed.size {
+			g := i * rico.SPRITE_SIZE * zoom
+			rico.line(mem, CANVAS.x + g, CANVAS.y, CANVAS.x + g, CANVAS.y + CANVAS.h - 1, DIM)
+			rico.line(mem, CANVAS.x, CANVAS.y + g, CANVAS.x + CANVAS.w - 1, CANVAS.y + g, DIM)
+		}
+	}
+
+	if x, y, ok := canvas_cell(ed); ok {
+		cx := CANVAS.x + x * zoom
+		cy := CANVAS.y + y * zoom
+		if zoom != ZOOM || !outline(ed, .Pixel, {cx, cy, zoom, zoom}) {
+			rico.rect(mem, cx, cy, cx + zoom - 1, cy + zoom - 1, ACCENT)
 		}
 	}
 
@@ -171,8 +257,25 @@ sprite_draw :: proc(ed: ^Editors) {
 	button(ed, FILL, "fill", ed.tool == .Fill, .Icons, int(Icon.Fill))
 	button(ed, ERASER, "era", ed.tool == .Eraser, .Icons, int(Icon.Eraser))
 
-	draw_sprite(ed, n, PREVIEW_X, PREVIEW_Y, 1, screen)
-	draw_sprite(ed, n, PREVIEW_X + 20, PREVIEW_Y, 2, screen)
+	for i in 0..<len(SIZE_LABELS) {
+		button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i))
+	}
+	button(ed, GRID_TOGGLE, "#", ed.grid, .Tools, int(Tool_Icon.Grid))
+
+	draw_block(ed, PREVIEW.x, PREVIEW.y, 1, PREVIEW)
+	if 3 * side + 4 <= PREVIEW.w {
+		draw_block(ed, PREVIEW.x + side + 4, PREVIEW.y, 2, PREVIEW)
+	}
 
 	draw_sheet(ed)
+}
+
+@(private)
+sprite_status :: proc(ed: ^Editors) -> string {
+	side := rico.SPRITE_SIZE * ed.size
+	if x, y, ok := canvas_cell(ed); ok {
+		return fmt.tprintf("sprite %d  %dx%d  x %d y %d  c %d", ed.sprite, side, side, x, y, ed.color)
+	}
+
+	return fmt.tprintf("sprite %d  %dx%d  c %d", ed.sprite, side, side, ed.color)
 }

@@ -5,7 +5,7 @@ import "rico16:rico"
 
 Part :: enum u8 {
 	Cursor, Topbar, Statusbar, Tabs, Button, Icons,
-	Piano, Rows, Sfx_Icons, Shapes, Meter, Panel, Select, Pixel, Swatch, Mouse,
+	Piano, Rows, Sfx_Icons, Shapes, Meter, Panel, Select, Pixel, Swatch, Mouse, Tools,
     Layout_Code, Layout_Sprite, Layout_Map, Layout_Sfx, Layout_Music,
 }
 
@@ -39,10 +39,15 @@ GRID := [Part][2]int {
 	.Layout_Music = {1, 1},
 	.Shapes = {4, 2},
 	.Meter = {1, 2},
+	.Tools = {8, 2},
 }
 
 Icon :: enum u8 {
 	Minus, Plus, Play, Stop, Pen, Fill, Loop_Start, Loop_End, Stop_Here, Eraser,
+}
+
+Tool_Icon :: enum u8 {
+	Select, Flip_H, Flip_V, Rotate, Mirror_X, Mirror_Y, Grid, Spare,
 }
 
 Pointer :: enum u8 {
@@ -107,6 +112,8 @@ skin_file :: proc(p: Part) -> []u8 {
 		return ui_file("shapes.png")
 	case .Meter:
 		return ui_file("meter.png")
+	case .Tools:
+		return ui_file("tools.png")
 	}
 
 	return nil

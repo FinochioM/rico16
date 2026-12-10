@@ -50,9 +50,16 @@ map_update :: proc(ed: ^Editors, input: Input) {
 	if cx, cy, ok := map_cell(ed); ok {
 		if .Right in m.buttons {
 			ed.sprite = rico.mget(ed.rom, ed.layer, cx, cy)
+			ed.size = 1
 			ed.page = ed.sprite / PAGE_SPRITES
 		} else if .Left in m.buttons {
-			art_set(ed, u, .Tile, ed.layer, cy * rico.MAP_SIZE + cx, ed.sprite)
+			for j in 0..<ed.size {
+				for i in 0..<ed.size {
+					if cx + i < lay.w && cy + j < lay.h {
+						art_set(ed, u, .Tile, ed.layer, (cy + j) * rico.MAP_SIZE + cx + i, ed.sprite + j * rico.SHEET_COLS + i)
+					}
+				}
+			}
 		}
 	}
 
@@ -100,8 +107,10 @@ map_draw :: proc(ed: ^Editors) {
 	if cx, cy, ok := map_cell(ed); ok {
 		x := MAP_VIEW.x + cx * S - ed.map_x
 		y := MAP_VIEW.y + cy * S - ed.map_y
-		if y >= MAP_VIEW.y && y + S <= MAP_VIEW.y + MAP_VIEW.h && !outline(ed, .Select, {x, y, S, S}) {
-			rico.rect(mem, x, y, x + S - 1, y + S - 1, ACCENT)
+		side := S * ed.size
+		visible := y >= MAP_VIEW.y && y + S <= MAP_VIEW.y + MAP_VIEW.h
+		if ed.size > 1 || !visible || !outline(ed, .Select, {x, y, S, S}) {
+			clip_frame(mem, {x + 1, y + 1, side - 2, side - 2}, MAP_VIEW, ACCENT)
 		}
 	}
 

@@ -9,6 +9,8 @@ Rect :: struct {
 SHEET :: Rect{0, 151, 256, 64}
 PAGE_SPRITES :: 64
 PAGES :: rico.MAX_SPRITES / PAGE_SPRITES
+PAGE_ROWS :: PAGE_SPRITES / rico.SHEET_COLS
+SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 PAGE_LABELS := [PAGES]string{"1", "2", "3", "4", "5", "6", "7", "8"}
 
 page_rect :: proc(i: int) -> Rect {
@@ -97,13 +99,57 @@ frame :: proc(mem: ^rico.Memory, r: Rect, col: u8) {
 }
 
 @(private)
+clip_frame :: proc(mem: ^rico.Memory, r, clip: Rect, col: u8) {
+	x0, y0 := r.x - 1, r.y - 1
+	x1, y1 := r.x + r.w, r.y + r.h
+
+	for x in x0..=x1 {
+		px(mem, x, y0, col, 0, clip)
+		px(mem, x, y1, col, 0, clip)
+	}
+	for y in y0..=y1 {
+		px(mem, x0, y, col, 0, clip)
+		px(mem, x1, y, col, 0, clip)
+	}
+}
+
+@(private)
+sheet_cell :: proc(ed: ^Editors) -> int {
+	col := (ed.mouse.x - SHEET.x) / rico.SPRITE_SIZE
+	row := (ed.mouse.y - SHEET.y) / rico.SPRITE_SIZE
+	return ed.page * PAGE_SPRITES + row * rico.SHEET_COLS + col
+}
+
+@(private)
 sheet_update :: proc(ed: ^Editors) {
 	m := ed.mouse
 
-	if .Left in m.buttons && inside(ed, SHEET) {
-		col := (m.x - SHEET.x) / rico.SPRITE_SIZE
-		row := (m.y - SHEET.y) / rico.SPRITE_SIZE
-		ed.sprite = ed.page * PAGE_SPRITES + row * rico.SHEET_COLS + col
+	if pressed_on(ed, SHEET) {
+		ed.sheet_from = sheet_cell(ed)
+		ed.sheet_drag = true
+	}
+	if .Left not_in m.buttons {
+		ed.sheet_drag = false
+	}
+
+	if ed.sheet_drag && inside(ed, SHEET) {
+		to := sheet_cell(ed)
+		c0, r0 := ed.sheet_from % rico.SHEET_COLS, ed.sheet_from / rico.SHEET_COLS
+		c1, r1 := to % rico.SHEET_COLS, to / rico.SHEET_COLS
+
+		span := max(abs(c1 - c0), abs(r1 - r0)) + 1
+		if span > 2 {
+			ed.size = 4
+		} else if span == 2 {
+			ed.size = 2
+		}
+
+		ed.sprite = min(r0, r1) * rico.SHEET_COLS + min(c0, c1)
+		block_clamp(ed)
+	}
+
+	if m.wheel != 0 && inside(ed, SHEET) {
+		ed.page = clamp(ed.page - m.wheel, 0, PAGES - 1)
 	}
 
 	for i in 0..<PAGES {
@@ -125,17 +171,28 @@ draw_sheet :: proc(ed: ^Editors) {
 
 	panel(ed, SHEET, false)
 
-	if ed.sprite / PAGE_SPRITES == ed.page {
-		i := ed.sprite % PAGE_SPRITES
-		x := SHEET.x + (i % rico.SHEET_COLS) * rico.SPRITE_SIZE
-		y := SHEET.y + (i / rico.SHEET_COLS) * rico.SPRITE_SIZE
-		r := Rect{x, y, rico.SPRITE_SIZE, rico.SPRITE_SIZE}
-		if !outline(ed, .Select, r) {
-			frame(mem, r, ACCENT)
+	row := ed.sprite / rico.SHEET_COLS - ed.page * PAGE_ROWS
+	if row < PAGE_ROWS && row + ed.size > 0 {
+		S :: rico.SPRITE_SIZE
+		x := SHEET.x + (ed.sprite % rico.SHEET_COLS) * S
+		y := SHEET.y + row * S
+		r := Rect{x, y, S * ed.size, S * ed.size}
+		if ed.size > 1 || !outline(ed, .Select, r) {
+			clip_frame(mem, r, {SHEET.x - 1, SHEET.y - 1, SHEET.w + 2, SHEET.h + 2}, ACCENT)
 		}
 	}
 
 	for i in 0..<PAGES {
 		button(ed, page_rect(i), PAGE_LABELS[i], i == ed.page)
+	}
+}
+
+@(private)
+draw_block :: proc(ed: ^Editors, x, y, zoom: int, clip: Rect) {
+	S :: rico.SPRITE_SIZE
+	for j in 0..<ed.size {
+		for i in 0..<ed.size {
+			draw_sprite(ed, ed.sprite + j * rico.SHEET_COLS + i, x + i * S * zoom, y + j * S * zoom, zoom, clip)
+		}
 	}
 }

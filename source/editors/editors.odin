@@ -65,6 +65,10 @@ Editors :: struct {
 	blink: int,
 
 	sprite: int,
+	size: int,
+	grid: bool,
+	sheet_from: int,
+	sheet_drag: bool,
 	page: int,
 	color: u8,
 	tool: Tool,
@@ -93,6 +97,7 @@ init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 	rico.init(ed.mem, .Standard)
 	ed.rom = rom
     ed.color = 5
+	ed.size = 1
 
 	set_code(ed, "")
 }
@@ -249,7 +254,7 @@ status_text :: proc(ed: ^Editors) -> string {
 		l := line_of(&ed.code, ed.code.cursor)
 		return fmt.tprintf("line %d/%d   %d tokens", l + 1, len(ed.code.lines), ed.tokens)
 	case .Sprite:
-		return fmt.tprintf("sprite %d", ed.sprite)
+		return sprite_status(ed)
 	case .Map:
 		if cx, cy, ok := map_cell(ed); ok {
 			return fmt.tprintf("x %d y %d   tile %d", cx, cy, ed.sprite)
