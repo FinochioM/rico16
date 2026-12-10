@@ -8,23 +8,28 @@ Tool :: enum u8 {
 }
 
 ZOOM :: 8
-SWATCH :: 11
+SWATCH :: 10
 MAX_BLOCK :: 4
 BLOCK_PIXELS :: MAX_BLOCK * rico.SPRITE_SIZE
-
-CANVAS :: Rect{8, 12, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
-PEN :: Rect{144, 12, 11, 9}
-FILL :: Rect{156, 12, 11, 9}
-ERASER :: Rect{168, 12, 11, 9}
-SWATCHES :: Rect{144, 26, 4 * SWATCH, 4 * SWATCH}
-PAL_DOWN :: Rect{144, 74, 11, 9}
-PAL_UP :: Rect{177, 74, 11, 9}
-PREVIEW :: Rect{191, 26, BLOCK_PIXELS, BLOCK_PIXELS}
-GRID_TOGGLE :: Rect{168, 104, 11, 9}
-MIRROR_X :: Rect{144, 104, 11, 9}
-MIRROR_Y :: Rect{156, 104, 11, 9}
 MAX_BRUSH :: 4
-SELECT :: Rect{180, 12, 11, 9}
+
+OPTIONS :: Rect{1, 10, 254, 9}
+TOOLBAR :: Rect{2, 22, 11, 4 * 12 - 1}
+SWATCHES :: Rect{16, 22, 4 * SWATCH, 4 * SWATCH}
+CANVAS :: Rect{59, 22, rico.SPRITE_SIZE * ZOOM, rico.SPRITE_SIZE * ZOOM}
+PREVIEW :: Rect{191, 22, BLOCK_PIXELS, BLOCK_PIXELS}
+PAGES_X :: 191
+PAGES_Y :: 130
+
+PEN :: Rect{2, 23, 11, 11}
+FILL :: Rect{2, 35, 11, 11}
+ERASER :: Rect{2, 47, 11, 11}
+SELECT :: Rect{2, 59, 11, 11}
+PAL_DOWN :: Rect{16, 65, 9, 9}
+PAL_UP :: Rect{47, 65, 9, 9}
+MIRROR_X :: Rect{97, 10, 11, 9}
+MIRROR_Y :: Rect{109, 10, 11, 9}
+GRID_TOGGLE :: Rect{125, 10, 11, 9}
 
 SIZE_LABELS := [3]string{"16", "32", "64"}
 BRUSH_LABELS := [MAX_BRUSH]string{"1", "2", "3", "4"}
@@ -37,11 +42,11 @@ swatch_rect :: proc(c: int) -> Rect {
 }
 
 size_rect :: proc(i: int) -> Rect {
-	return {144 + i * 12, 92, 11, 9}
+	return {2 + i * 12, 10, 11, 9}
 }
 
 brush_rect :: proc(i: int) -> Rect {
-	return {204 + i * 12, 92, 11, 9}
+	return {43 + i * 12, 10, 11, 9}
 }
 
 @(private)
@@ -305,8 +310,16 @@ sprite_draw :: proc(ed: ^Editors) {
 	zoom := ZOOM / ed.size
 	side := rico.SPRITE_SIZE * ed.size
 
+	inset(ed, OPTIONS)
+	inset(ed, TOOLBAR)
+	inset(ed, SWATCHES)
+	inset(ed, CANVAS)
+	inset(ed, PREVIEW)
+	separator(ed, brush_rect(0).x - 3)
+	separator(ed, MIRROR_X.x - 3)
+	separator(ed, GRID_TOGGLE.x - 3)
+
 	draw_block(ed, CANVAS.x, CANVAS.y, zoom, CANVAS)
-	panel(ed, CANVAS)
 
 	if ed.grid {
 		for i in 1..<ed.size {
@@ -356,24 +369,24 @@ sprite_draw :: proc(ed: ^Editors) {
 		frame(mem, swatch_rect(int(ed.color)), ACCENT)
 	}
 
-	button(ed, PAL_DOWN, "-", false, .Icons, int(Icon.Minus))
-	button(ed, PAL_UP, "+", false, .Icons, int(Icon.Plus))
+	icon_button(ed, PAL_DOWN, "-", false, int(Icon.Minus))
+	icon_button(ed, PAL_UP, "+", false, int(Icon.Plus))
 	label := fmt.tprintf("pal %d", p)
 	rico.print(mem, label, (PAL_DOWN.x + PAL_DOWN.w + PAL_UP.x) / 2 - rico.text_width(mem, label) / 2, PAL_DOWN.y + 1, TEXT)
 
-	button(ed, PEN, "pen", ed.tool == .Pen, .Icons, int(Icon.Pen))
-	button(ed, FILL, "fill", ed.tool == .Fill, .Icons, int(Icon.Fill))
-	button(ed, ERASER, "era", ed.tool == .Eraser, .Icons, int(Icon.Eraser))
-	button(ed, SELECT, "sel", ed.tool == .Select, .Icons, int(Icon.Select))
+	icon_button(ed, PEN, "p", ed.tool == .Pen, int(Icon.Pen))
+	icon_button(ed, FILL, "f", ed.tool == .Fill, int(Icon.Fill))
+	icon_button(ed, ERASER, "e", ed.tool == .Eraser, int(Icon.Eraser))
+	icon_button(ed, SELECT, "s", ed.tool == .Select, int(Icon.Select))
 
 	for i in 0..<len(SIZE_LABELS) {
-		button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i), .Icons, int(Icon.Size_16) + i)
+		icon_button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i), int(Icon.Size_16) + i)
 	}
-	button(ed, GRID_TOGGLE, "#", ed.grid, .Icons, int(Icon.Grid))
-	button(ed, MIRROR_X, "x", ed.mirror_x, .Icons, int(Icon.Mirror_X))
-	button(ed, MIRROR_Y, "y", ed.mirror_y, .Icons, int(Icon.Mirror_Y))
+	icon_button(ed, GRID_TOGGLE, "#", ed.grid, int(Icon.Grid))
+	icon_button(ed, MIRROR_X, "x", ed.mirror_x, int(Icon.Mirror_X))
+	icon_button(ed, MIRROR_Y, "y", ed.mirror_y, int(Icon.Mirror_Y))
 	for i in 0..<MAX_BRUSH {
-		button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1, .Icons, int(Icon.Brush_1) + i)
+		icon_button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1, int(Icon.Brush_1) + i)
 	}
 
 	draw_block(ed, PREVIEW.x, PREVIEW.y, 1, PREVIEW)
@@ -486,4 +499,13 @@ block_replace :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int) {
 			}
 		}
 	}
+}
+
+@(private)
+separator :: proc(ed: ^Editors, x: int) {
+	if has(ed, LAYOUTS[ed.tab]) {
+		return
+	}
+
+	rico.line(ed.mem, x, OPTIONS.y + 1, x, OPTIONS.y + OPTIONS.h - 2, DIM)
 }

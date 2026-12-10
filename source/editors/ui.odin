@@ -13,7 +13,11 @@ PAGE_ROWS :: PAGE_SPRITES / rico.SHEET_COLS
 SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 PAGE_LABELS := [PAGES]string{"1", "2", "3", "4", "5", "6", "7", "8"}
 
-page_rect :: proc(i: int) -> Rect {
+page_rect :: proc(ed: ^Editors, i: int) -> Rect {
+	if ed.tab == .Sprite {
+		return {PAGES_X + (i % 4) * 16, PAGES_Y + (i / 4) * 10, 15, 9}
+	}
+
 	return {8 + i * 12, 142, 11, 9}
 }
 
@@ -153,7 +157,7 @@ sheet_update :: proc(ed: ^Editors) {
 	}
 
 	for i in 0..<PAGES {
-		if pressed_on(ed, page_rect(i)) {
+		if pressed_on(ed, page_rect(ed, i)) {
 			ed.page = i
 		}
 	}
@@ -183,7 +187,11 @@ draw_sheet :: proc(ed: ^Editors) {
 	}
 
 	for i in 0..<PAGES {
-		button(ed, page_rect(i), PAGE_LABELS[i], i == ed.page)
+		if ed.tab == .Sprite {
+			icon_button(ed, page_rect(ed, i), PAGE_LABELS[i], i == ed.page)
+		} else {
+			button(ed, page_rect(ed, i), PAGE_LABELS[i], i == ed.page)
+		}
 	}
 }
 
@@ -195,4 +203,52 @@ draw_block :: proc(ed: ^Editors, x, y, zoom: int, clip: Rect) {
 			draw_sprite(ed, ed.sprite + j * rico.SHEET_COLS + i, x + i * S * zoom, y + j * S * zoom, zoom, clip)
 		}
 	}
+}
+
+@(private)
+inset :: proc(ed: ^Editors, r: Rect) {
+	if has(ed, LAYOUTS[ed.tab]) {
+		return
+	}
+
+	mem := ed.mem
+	rico.rectfill(mem, r.x - 1, r.y - 1, r.x + r.w - 1, r.y + r.h - 1, INK)
+	rico.line(mem, r.x, r.y + r.h, r.x + r.w, r.y + r.h, DIM)
+	rico.line(mem, r.x + r.w, r.y, r.x + r.w, r.y + r.h, DIM)
+}
+
+@(private)
+text_button :: proc(ed: ^Editors, r: Rect, s: string, on: bool) {
+	col: u8 = DIM
+	if inside(ed, r) {
+		ed.pointer = .Hand
+		col = TEXT
+	}
+	if on {
+		col = ON
+	}
+
+	rico.print(ed.mem, s, r.x, r.y, col)
+}
+
+@(private)
+icon_button :: proc(ed: ^Editors, r: Rect, label: string, on: bool, i := -1) {
+	mem := ed.mem
+	over := inside(ed, r)
+	if over {
+		ed.pointer = .Hand
+	}
+
+	if on {
+		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, ON)
+	} else if over {
+		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, BAR)
+	}
+
+	if i >= 0 && cell(ed, .Icons, i, 1 if on else 0, r) {
+		return
+	}
+
+	tw := rico.text_width(mem, label)
+	rico.print(mem, label, r.x + (r.w - tw) / 2, r.y + (r.h - rico.LINE_HEIGHT) / 2 + 1, BG if on else TEXT)
 }

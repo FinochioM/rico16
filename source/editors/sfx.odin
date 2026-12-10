@@ -346,32 +346,6 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 }
 
 @(private)
-inset :: proc(ed: ^Editors, r: Rect) {
-	if has(ed, .Layout_Sfx) {
-		return
-	}
-
-	mem := ed.mem
-	rico.rectfill(mem, r.x - 1, r.y - 1, r.x + r.w - 1, r.y + r.h - 1, INK)
-	rico.line(mem, r.x, r.y + r.h, r.x + r.w, r.y + r.h, DIM)
-	rico.line(mem, r.x + r.w, r.y, r.x + r.w, r.y + r.h, DIM)
-}
-
-@(private)
-text_button :: proc(ed: ^Editors, r: Rect, s: string, on: bool) {
-	col: u8 = DIM
-	if inside(ed, r) {
-		ed.pointer = .Hand
-		col = TEXT
-	}
-	if on {
-		col = ON
-	}
-
-	rico.print(ed.mem, s, r.x, r.y, col)
-}
-
-@(private)
 sfx_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
 	s := &ed.rom.sfx[ed.sfx]
