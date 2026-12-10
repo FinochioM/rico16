@@ -52,7 +52,6 @@ console_init :: proc(con: ^Console) {
 	rico.init(con.rom, .Standard)
 	rico.init(con.ram, .Standard)
 	editors.init(&con.ed, con.rom)
-	boot_init(&con.boot, con.shell.mem)
 }
 
 console_destroy :: proc(con: ^Console) {
@@ -60,7 +59,6 @@ console_destroy :: proc(con: ^Console) {
 	watch_stop(&con.watch)
 	shell_destroy(&con.shell)
 	editors.destroy(&con.ed)
-	boot_destroy(&con.boot)
 
 	delete(con.code)
 	delete(con.path)
@@ -202,7 +200,7 @@ main :: proc() {
 			}
 
 			loaded := editors.skin_step(&con.ed)
-			if con.state == .Boot && boot_tick(&con.boot, loaded, con.shell.logo) {
+			if con.state == .Boot && boot_tick(&con.boot, loaded) {
 				con.state = .Shell
 			}
 
@@ -229,7 +227,7 @@ main :: proc() {
 
 		switch con.state {
 		case .Boot:
-			boot_draw(&con.boot, screen, con.shell.logo)
+			boot_draw(&con.boot, screen)
 		case .Shell:
 			shell_draw(&con.shell, &con.ed)
 		case .Editor:

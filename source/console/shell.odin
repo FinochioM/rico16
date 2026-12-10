@@ -5,9 +5,6 @@ import "rico16:platform"
 import "rico16:rico"
 import "rico16:player"
 import "rico16:editors"
-import "rico16:luabind"
-import "rico16:cart"
-import "core:fmt"
 
 TEXT :: 4
 BRIGHT :: 5
@@ -16,7 +13,6 @@ BAD :: 12
 PROMPT :: 15
 KEY :: GOOD
 MAX_LINES :: 100
-BANNER_SCALE :: 2
 
 Line :: struct {
 	text: string,
@@ -33,7 +29,6 @@ Shell :: struct {
 	history: [dynamic]string,
 	hist_pos: int,
 	blink: int,
-	logo: rico.Image,
 	banner: int,
 }
 
@@ -41,46 +36,13 @@ shell_init :: proc(sh: ^Shell) {
 	sh.mem = new(rico.Memory)
 	rico.init(sh.mem, .Standard)
 
-	sh.logo, _ = rico.load_image(sh.mem, boot_file("logo.png"))
 	shell_banner(sh)
 }
 
 shell_banner :: proc(sh: ^Shell) {
 	sh.banner = len(sh.lines)
 
-	x, rows := 0, 0
-	if sh.logo.w > 0 {
-		x = sh.logo.w * BANNER_SCALE + 6
-		rows = (sh.logo.h * BANNER_SCALE + rico.LINE_HEIGHT - 1) / rico.LINE_HEIGHT
-	}
-
-	info := [?][2]string {
-		{"screen", "256x224 320x180 512x448"},
-		{"palettes", "16 x 16 colours"},
-		{"sprites", fmt.tprintf("%d of %dx%d", rico.MAX_SPRITES, rico.SPRITE_SIZE, rico.SPRITE_SIZE)},
-		{"maps", fmt.tprintf("%d layers, mode 7", rico.MAP_LAYERS)},
-		{"sound", fmt.tprintf("%d voices, %d KB", rico.VOICES, rico.SOUND_RAM / 1024)},
-		{"lua", "5.4"},
-		{"tokens", fmt.tprintf("%d", luabind.MAX_TOKENS)},
-		{"cart", fmt.tprintf("%d KB", (cart.CAPACITY + rico.SOUND_RAM) / 1024)},
-	}
-
-	tab := 0
-	for kv in info {
-		tab = max(tab, rico.text_width(sh.mem, kv[0]))
-	}
-	tab += 6
-
-	shell_print(sh, TITLE, BRIGHT, x)
-
-	for kv in info {
-		shell_print(sh, kv[1], TEXT, x + tab)
-		l := &sh.lines[len(sh.lines) - 1]
-		l.key = kv[0]
-		l.key_x = x
-	}
-
-	for len(sh.lines) - sh.banner <= rows {
+	for _ in BOOT_LINES {
 		shell_print(sh, "")
 	}
 }
@@ -88,7 +50,6 @@ shell_banner :: proc(sh: ^Shell) {
 shell_destroy :: proc(sh: ^Shell) {
 	shell_clear(sh)
 	delete(sh.lines)
-	rico.image_delete(sh.logo)
 
 	for h in sh.history {
 		delete(h)
@@ -181,10 +142,10 @@ shell_draw :: proc(sh: ^Shell, ed: ^editors.Editors) {
 	start := max(len(sh.lines) - rows, 0)
 	y := 2
 
-	if sh.banner >= 0 && sh.logo.w > 0 {
-		rico.draw_image_scaled(mem, sh.logo, 2, y + (sh.banner - start) * rico.LINE_HEIGHT, BANNER_SCALE)
+	if sh.banner >= 0 {
+		boot_banner(mem, y + (sh.banner - start) * rico.LINE_HEIGHT, BANNER_DONE)
 	}
-
+	
 	for l in sh.lines[start:] {
 		if l.key != "" {
 			rico.print(mem, l.key, 2 + l.key_x, y, KEY)
