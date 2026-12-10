@@ -97,6 +97,18 @@ Editors :: struct {
 	line_from: [2]int,
 	line_set: bool,
 	mods: platform.Mods,
+
+	sel: Rect,
+	sel_on: bool,
+	sel_making, sel_moving: bool,
+	sel_from, sel_grab: [2]int,
+	sel_sprite, sel_size: int,
+	lifted: bool,
+	lift, under: [BLOCK_PIXELS * BLOCK_PIXELS]u8,
+	clip: [BLOCK_PIXELS * BLOCK_PIXELS]u8,
+	clip_w, clip_h: int,
+	clip_block: bool,
+	clip_pal: [MAX_BLOCK * MAX_BLOCK]u8,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
@@ -130,7 +142,7 @@ set_status :: proc(ed: ^Editors, text: string, col: u8 = TEXT) {
 update :: proc(ed: ^Editors, input: Input) -> Action {
 	ed.mouse = input.mouse
 	ed.mods = input.mods
-	
+
 	defer {
 		ed.prev_buttons = input.mouse.buttons
 		ed.prev_x, ed.prev_y = input.mouse.x, input.mouse.y

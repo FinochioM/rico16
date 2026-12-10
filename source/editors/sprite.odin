@@ -4,7 +4,7 @@ import "core:fmt"
 import "rico16:rico"
 
 Tool :: enum u8 {
-	Pen, Fill, Eraser,
+	Pen, Fill, Eraser, Select,
 }
 
 ZOOM :: 8
@@ -24,6 +24,7 @@ GRID_TOGGLE :: Rect{168, 104, 11, 9}
 MIRROR_X :: Rect{144, 104, 11, 9}
 MIRROR_Y :: Rect{156, 104, 11, 9}
 MAX_BRUSH :: 4
+SELECT :: Rect{180, 12, 11, 9}
 
 SIZE_LABELS := [3]string{"16", "32", "64"}
 BRUSH_LABELS := [MAX_BRUSH]string{"1", "2", "3", "4"}
@@ -79,18 +80,48 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	k := input.keys
 	m := ed.mouse
 
+	u := &ed.sprite_undo
+	side := rico.SPRITE_SIZE * ed.size
+
+	sel_check(ed)
+	art_keys(ed, u, input)
+	if input.shortcut == 'z' || input.shortcut == 'y' {
+		sel_drop(ed)
+	}
+	if clicked(ed, .Left) || input.shortcut != 0 || k != {} {
+		art_begin(u)
+	}
+
 	dx, dy := 0, 0
 	if .Left in k {dx -= 1}
 	if .Right in k {dx += 1}
 	if .Up in k {dy -= 1}
 	if .Down in k {dy += 1}
 
-	if dx != 0 || dy != 0 {
+	if (dx != 0 || dy != 0) && ed.sel_on {
+		sel_move(ed, u, ed.sel.x + dx, ed.sel.y + dy)
+	} else if dx != 0 || dy != 0 {
 		col := clamp(ed.sprite % rico.SHEET_COLS + dx, 0, rico.SHEET_COLS - 1)
 		row := clamp(ed.sprite / rico.SHEET_COLS + dy, 0, SHEET_ROWS - 1)
 		ed.sprite = row * rico.SHEET_COLS + col
 		block_clamp(ed)
 		ed.page = ed.sprite / PAGE_SPRITES
+	}
+
+	switch input.shortcut {
+	case 'a':
+		sel_drop(ed)
+		sel_start(ed, {0, 0, side, side})
+	case 'c':
+		sel_copy(ed)
+	case 'x':
+		sel_copy(ed)
+		sel_delete(ed, u)
+	case 'v':
+		sel_paste(ed, u)
+	}
+	if .Delete in k {
+		sel_delete(ed, u)
 	}
 
 	for ch in input.typed {
@@ -107,6 +138,8 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 			ed.tool = .Fill
 		case '3':
 			ed.tool = .Eraser
+		case '4':
+			ed.tool = .Select
 		case '[':
 			ed.brush = max(ed.brush - 1, 1)
 		case ']':
@@ -125,11 +158,10 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 		set_size(ed, ed.size * 2)
 	}
 
-	u := &ed.sprite_undo
-	art_keys(ed, u, input)
-	if clicked(ed, .Left) {
-		art_begin(u)
+	if ed.tool == .Select {
+		sel_mouse(ed, u)
 	}
+
 	if .Left not_in m.buttons || !inside(ed, CANVAS) {
 		ed.stroke = false
 	}
@@ -159,6 +191,7 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 						block_fill(ed, u, x, y)
 					}
 				}
+			case .Select:
 			}
 		}
 	}
@@ -185,6 +218,9 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if pressed_on(ed, ERASER) {
 		ed.tool = .Eraser
 	}
+	if pressed_on(ed, SELECT) {
+		ed.tool = .Select
+	}
 
 	for i in 0..<len(SIZE_LABELS) {
 		if pressed_on(ed, size_rect(i)) {
@@ -208,6 +244,7 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	}
 
 	sheet_update(ed)
+	sel_check(ed)
 }
 
 @(private)
@@ -288,13 +325,18 @@ sprite_draw :: proc(ed: ^Editors) {
 		rico.line(mem, CANVAS.x, my, CANVAS.x + CANVAS.w - 1, my, ACCENT)
 	}
 
+	if ed.sel_on {
+		sr := Rect{CANVAS.x + ed.sel.x * zoom, CANVAS.y + ed.sel.y * zoom, ed.sel.w * zoom, ed.sel.h * zoom}
+		clip_frame(mem, {sr.x + 1, sr.y + 1, sr.w - 2, sr.h - 2}, CANVAS, BRIGHT)
+	}
+
 	if x, y, ok := canvas_cell(ed); ok {
 		b := ed.brush
-		if ed.tool == .Fill {
+		if ed.tool == .Fill || ed.tool == .Select {
 			b = 1
 		}
 
-		if ed.tool != .Fill && .Shift in ed.mods && ed.line_set && .Left not_in ed.mouse.buttons {
+		if (ed.tool == .Pen || ed.tool == .Eraser) && .Shift in ed.mods && ed.line_set && .Left not_in ed.mouse.buttons {
 			stamp_line(ed, nil, ed.line_from.x, ed.line_from.y, x, y, tool_color(ed), true)
 		}
 
@@ -322,16 +364,16 @@ sprite_draw :: proc(ed: ^Editors) {
 	button(ed, PEN, "pen", ed.tool == .Pen, .Icons, int(Icon.Pen))
 	button(ed, FILL, "fill", ed.tool == .Fill, .Icons, int(Icon.Fill))
 	button(ed, ERASER, "era", ed.tool == .Eraser, .Icons, int(Icon.Eraser))
+	button(ed, SELECT, "sel", ed.tool == .Select, .Icons, int(Icon.Select))
 
 	for i in 0..<len(SIZE_LABELS) {
-		button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i))
+		button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i), .Icons, int(Icon.Size_16) + i)
 	}
-	button(ed, GRID_TOGGLE, "#", ed.grid, .Tools, int(Tool_Icon.Grid))
-
-	button(ed, MIRROR_X, "x", ed.mirror_x, .Tools, int(Tool_Icon.Mirror_X))
-	button(ed, MIRROR_Y, "y", ed.mirror_y, .Tools, int(Tool_Icon.Mirror_Y))
+	button(ed, GRID_TOGGLE, "#", ed.grid, .Icons, int(Icon.Grid))
+	button(ed, MIRROR_X, "x", ed.mirror_x, .Icons, int(Icon.Mirror_X))
+	button(ed, MIRROR_Y, "y", ed.mirror_y, .Icons, int(Icon.Mirror_Y))
 	for i in 0..<MAX_BRUSH {
-		button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1)
+		button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1, .Icons, int(Icon.Brush_1) + i)
 	}
 
 	draw_block(ed, PREVIEW.x, PREVIEW.y, 1, PREVIEW)
@@ -345,11 +387,15 @@ sprite_draw :: proc(ed: ^Editors) {
 @(private)
 sprite_status :: proc(ed: ^Editors) -> string {
 	side := rico.SPRITE_SIZE * ed.size
+	text := fmt.tprintf("sprite %d  %dx%d  c %d", ed.sprite, side, side, ed.color)
 	if x, y, ok := canvas_cell(ed); ok {
-		return fmt.tprintf("sprite %d  %dx%d  x %d y %d  c %d", ed.sprite, side, side, x, y, ed.color)
+		text = fmt.tprintf("sprite %d  %dx%d  x %d y %d  c %d", ed.sprite, side, side, x, y, ed.color)
+	}
+	if ed.sel_on {
+		text = fmt.tprintf("%s  sel %dx%d", text, ed.sel.w, ed.sel.h)
 	}
 
-	return fmt.tprintf("sprite %d  %dx%d  c %d", ed.sprite, side, side, ed.color)
+	return text
 }
 
 @(private)
