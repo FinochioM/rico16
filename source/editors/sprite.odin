@@ -30,9 +30,17 @@ PAL_UP :: Rect{47, 65, 9, 9}
 MIRROR_X :: Rect{97, 10, 11, 9}
 MIRROR_Y :: Rect{109, 10, 11, 9}
 GRID_TOGGLE :: Rect{125, 10, 11, 9}
+FLIP_H :: Rect{141, 10, 11, 9}
+FLIP_V :: Rect{153, 10, 11, 9}
+ROTATE :: Rect{165, 10, 11, 9}
+COLORS :: Rect{16, 78, 40, 29}
+FLAGS_X :: 191
+FLAGS_Y :: 90
 
 SIZE_LABELS := [3]string{"16", "32", "64"}
 BRUSH_LABELS := [MAX_BRUSH]string{"1", "2", "3", "4"}
+FLAG_LABELS := [8]string{"0", "1", "2", "3", "4", "5", "6", "7"}
+CHANNEL_NAMES := [3]string{"r", "g", "b"}
 
 NEIGHBOURS := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 
@@ -93,7 +101,7 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if input.shortcut == 'z' || input.shortcut == 'y' {
 		sel_drop(ed)
 	}
-	if clicked(ed, .Left) || input.shortcut != 0 || k != {} {
+	if clicked(ed, .Left) || input.shortcut != 0 || k != {} || input.typed != "" {
 		art_begin(u)
 	}
 
@@ -103,7 +111,9 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if .Up in k {dy -= 1}
 	if .Down in k {dy += 1}
 
-	if (dx != 0 || dy != 0) && ed.sel_on {
+	if (dx != 0 || dy != 0) && .Shift in input.mods {
+		transform(ed, u, .Wrap, dx, dy)
+	} else if (dx != 0 || dy != 0) && ed.sel_on {
 		sel_move(ed, u, ed.sel.x + dx, ed.sel.y + dy)
 	} else if dx != 0 || dy != 0 {
 		col := clamp(ed.sprite % rico.SHEET_COLS + dx, 0, rico.SHEET_COLS - 1)
@@ -153,6 +163,12 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 			ed.mirror_x = !ed.mirror_x
 		case 'y':
 			ed.mirror_y = !ed.mirror_y
+		case 'h':
+			transform(ed, u, .Flip_H)
+		case 'v':
+			transform(ed, u, .Flip_V)
+		case 'r':
+			transform(ed, u, .Rotate)
 		}
 	}
 
@@ -208,10 +224,32 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	n := ed.sprite
 	p := ed.rom.sprite_pal[n]
 	if pressed_on(ed, PAL_DOWN) {
-		art_set(ed, u, .Pal, n, 0, int((p - 1) & 15))
+		block_pal(ed, u, int((p - 1) & 15))
 	}
 	if pressed_on(ed, PAL_UP) {
-		art_set(ed, u, .Pal, n, 0, int((p + 1) & 15))
+		block_pal(ed, u, int((p + 1) & 15))
+	}
+
+	f := ed.rom.sprite_flags[n]
+	for b in 0..<8 {
+		if pressed_on(ed, flag_rect(b)) {
+			block_flag(ed, u, b, f & (1 << uint(b)) == 0)
+		}
+	}
+
+	step := 1
+	if .Shift in input.mods {
+		step = 4
+	}
+	rgb := ed.rom.palettes[p][ed.color]
+	for ch in 0..<3 {
+		v := rico.channel15(rgb, ch)
+		if pressed_on(ed, channel_rect(ch, false)) {
+			set_channel(ed, u, int(p), int(ed.color), ch, v - step)
+		}
+		if pressed_on(ed, channel_rect(ch, true)) {
+			set_channel(ed, u, int(p), int(ed.color), ch, v + step)
+		}
 	}
 
 	if pressed_on(ed, PEN) {
@@ -235,6 +273,17 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if pressed_on(ed, GRID_TOGGLE) {
 		ed.grid = !ed.grid
 	}
+
+	if pressed_on(ed, FLIP_H) {
+		transform(ed, u, .Flip_H)
+	}
+	if pressed_on(ed, FLIP_V) {
+		transform(ed, u, .Flip_V)
+	}
+	if pressed_on(ed, ROTATE) {
+		transform(ed, u, .Rotate)
+	}
+
 
 	if pressed_on(ed, MIRROR_X) {
 		ed.mirror_x = !ed.mirror_x
@@ -315,9 +364,11 @@ sprite_draw :: proc(ed: ^Editors) {
 	inset(ed, SWATCHES)
 	inset(ed, CANVAS)
 	inset(ed, PREVIEW)
+	inset(ed, COLORS)
 	separator(ed, brush_rect(0).x - 3)
 	separator(ed, MIRROR_X.x - 3)
 	separator(ed, GRID_TOGGLE.x - 3)
+	separator(ed, FLIP_H.x - 3)
 
 	draw_block(ed, CANVAS.x, CANVAS.y, zoom, CANVAS)
 
@@ -383,11 +434,35 @@ sprite_draw :: proc(ed: ^Editors) {
 		icon_button(ed, size_rect(i), SIZE_LABELS[i], ed.size == 1 << uint(i), int(Icon.Size_16) + i)
 	}
 	icon_button(ed, GRID_TOGGLE, "#", ed.grid, int(Icon.Grid))
+
+	icon_button(ed, FLIP_H, "h", false, int(Icon.Flip_H))
+	icon_button(ed, FLIP_V, "v", false, int(Icon.Flip_V))
+	icon_button(ed, ROTATE, "r", false, int(Icon.Rotate))
+
 	icon_button(ed, MIRROR_X, "x", ed.mirror_x, int(Icon.Mirror_X))
 	icon_button(ed, MIRROR_Y, "y", ed.mirror_y, int(Icon.Mirror_Y))
 	for i in 0..<MAX_BRUSH {
 		icon_button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1, int(Icon.Brush_1) + i)
 	}
+
+	rgb := ed.rom.palettes[p][ed.color]
+	for ch in 0..<3 {
+		down := channel_rect(ch, false)
+		up := channel_rect(ch, true)
+		value := fmt.tprintf("%d", rico.channel15(rgb, ch))
+		vx := (down.x + down.w + up.x) / 2 - rico.text_width(mem, value) / 2
+
+		rico.print(mem, CHANNEL_NAMES[ch], COLORS.x + 3, up.y, DIM)
+		text_button(ed, down, "<", false)
+		text_button(ed, up, ">", false)
+		rico.print(mem, value, vx, up.y, TEXT)
+	}
+
+	f := ed.rom.sprite_flags[ed.sprite]
+	for b in 0..<8 {
+		icon_button(ed, flag_rect(b), FLAG_LABELS[b], f & (1 << uint(b)) != 0, int(Icon.Flag_0) + b)
+	}
+
 
 	draw_block(ed, PREVIEW.x, PREVIEW.y, 1, PREVIEW)
 	if 3 * side + 4 <= PREVIEW.w {
@@ -508,4 +583,55 @@ separator :: proc(ed: ^Editors, x: int) {
 	}
 
 	rico.line(ed.mem, x, OPTIONS.y + 1, x, OPTIONS.y + OPTIONS.h - 2, DIM)
+}
+
+flag_rect :: proc(i: int) -> Rect {
+	return {FLAGS_X + (i % 4) * 16, FLAGS_Y + (i / 4) * 10, 15, 9}
+}
+
+channel_rect :: proc(ch: int, up: bool) -> Rect {
+	y := COLORS.y + 2 + ch * 9
+	if up {
+		return {COLORS.x + 33, y, 5, rico.LINE_HEIGHT}
+	}
+
+	return {COLORS.x + 13, y, 5, rico.LINE_HEIGHT}
+}
+
+@(private)
+block_pal :: proc(ed: ^Editors, u: ^Art_Undo, p: int) {
+	for j in 0..<ed.size {
+		for i in 0..<ed.size {
+			art_set(ed, u, .Pal, ed.sprite + j * rico.SHEET_COLS + i, 0, p)
+		}
+	}
+}
+
+@(private)
+block_flag :: proc(ed: ^Editors, u: ^Art_Undo, b: int, on: bool) {
+	bit := u8(1) << uint(b)
+	for j in 0..<ed.size {
+		for i in 0..<ed.size {
+			n := ed.sprite + j * rico.SHEET_COLS + i
+			f := ed.rom.sprite_flags[n]
+			if on {
+				f |= bit
+			} else {
+				f &~= bit
+			}
+			art_set(ed, u, .Flag, n, 0, int(f))
+		}
+	}
+}
+
+@(private)
+set_channel :: proc(ed: ^Editors, u: ^Art_Undo, p, c, ch, v: int) {
+	rgb := ed.rom.palettes[p][c]
+	rgb5: [3]int
+	for i in 0..<3 {
+		rgb5[i] = rico.channel15(rgb, i)
+	}
+	rgb5[ch] = v
+
+	art_set(ed, u, .Color, p, c, int(rico.rgb15(rgb5[0], rgb5[1], rgb5[2])))
 }

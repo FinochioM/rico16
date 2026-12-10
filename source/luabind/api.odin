@@ -44,6 +44,8 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"voice", l_voice},
 		{"sfx", l_sfx},
 		{"echo", l_echo},
+		{"fget", l_fget},
+		{"fset", l_fset},
 	}
 
 	for f in fns {
@@ -420,4 +422,43 @@ l_echo :: proc "c" (L: ^lua.State) -> c.int {
 	push_integer(L, Integer(mem.echo.delay))
 
 	return 1
+}
+
+@(private)
+l_fget :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	f := rico.fget(get_mem(L), arg_int(L, 1))
+	if lua.isnoneornil(L, 2) {
+		push_integer(L, Integer(f))
+		return 1
+	}
+
+	bit := uint(arg_int(L, 2) & 7)
+	lua.pushboolean(L, b32(f >> bit & 1 != 0))
+	return 1
+}
+
+@(private)
+l_fset :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	mem := get_mem(L)
+	n := arg_int(L, 1)
+
+	if lua.gettop(L) < 3 {
+		rico.fset(mem, n, u8(arg_int(L, 2) & 255))
+		return 0
+	}
+
+	f := rico.fget(mem, n)
+	bit := u8(1) << uint(arg_int(L, 2) & 7)
+	if lua.toboolean(L, 3) {
+		f |= bit
+	} else {
+		f &~= bit
+	}
+
+	rico.fset(mem, n, f)
+	return 0
 }

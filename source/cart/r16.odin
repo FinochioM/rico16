@@ -18,7 +18,7 @@ SECTIONS := [?]string {
 	"__lua__", "__pal__", "__gfx__", "__sprpal__",
 	"__map0__", "__map1__", "__map2__", "__map3__",
 	"__sfx__", "__music__", "__sram__", "__samples__",
-	"__echo__",
+	"__echo__", "__flags__",
 }
 
 clear :: proc(mem: ^rico.Memory) {
@@ -26,6 +26,7 @@ clear :: proc(mem: ^rico.Memory) {
 	rico.pal_reset(mem)
 	mem.sprites = {}
 	mem.sprite_pal = {}
+	mem.sprite_flags = {}
 
 	rico.reset_maps(mem)
 	rico.reset_sound(mem)
@@ -47,6 +48,7 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, s
 	write_pal(&sb, mem)
 	write_gfx(&sb, mem)
 	write_sprpal(&sb, mem)
+	write_flags(&sb, mem)
 	write_maps(&sb, mem)
 	if sram {
 		write_sram(&sb, mem)
@@ -106,6 +108,8 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 				}
 			case "__echo__":
 				read_echo(mem, line)
+			case "__flags__":
+				read_flags(mem, line, row)
 			}
 
 		row += 1
@@ -512,5 +516,40 @@ read_echo :: proc(mem: ^rico.Memory, line: string) {
 		feedback = u8(min(unhex(line, 1, 2), 127)),
 		vol = u8(min(unhex(line, 3, 2), 127)),
 		fir = rico.Fir(min(unhex(line, 5, 1), len(rico.Fir) - 1)),
+	}
+}
+
+@(private)
+write_flags :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+	last := -1
+
+	for f, n in mem.sprite_flags {
+		if f != 0 {
+			last = n / rico.SHEET_COLS
+		}
+	}
+
+	if last < 0 {
+		return
+	}
+
+	strings.write_string(sb, "__flags__\n")
+	for row in 0..=last {
+		for col in 0..<rico.SHEET_COLS {
+			hex(sb, int(mem.sprite_flags[row * rico.SHEET_COLS + col]), 2)
+		}
+
+		strings.write_byte(sb, '\n')
+	}
+}
+
+@(private)
+read_flags :: proc(mem: ^rico.Memory, line: string, row: int) {
+	if row >= SHEET_ROWS {
+		return
+	}
+
+	for col in 0..<min(len(line) / 2, rico.SHEET_COLS) {
+		rico.fset(mem, row * rico.SHEET_COLS + col, u8(unhex(line, col * 2, 2)))
 	}
 }

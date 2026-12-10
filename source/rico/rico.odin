@@ -33,6 +33,7 @@ Memory :: struct {
 	dsp: Dsp,
 	sfx: [MAX_SFX]Sfx,
 	echo: Echo,
+	sprite_flags: [MAX_SPRITES]u8,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {

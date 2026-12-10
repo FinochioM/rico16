@@ -5,7 +5,7 @@ import "rico16:rico"
 MAX_ART_UNDO :: 100000
 
 Art_Kind :: enum u8 {
-	Pixel, Tile, Pal, Sfx, Slot, Ram, Echo,
+	Pixel, Tile, Pal, Sfx, Slot, Ram, Echo, Flag, Color,
 }
 
 Art_Change :: struct {
@@ -59,6 +59,10 @@ art_get :: proc(rom: ^rico.Memory, kind: Art_Kind, slot, i: int) -> int {
 	case .Echo:
 		bytes := transmute([size_of(rico.Echo)]u8)rom.echo
 		return int(bytes[i])
+	case .Flag:
+		return int(rom.sprite_flags[slot])
+	case .Color:
+		return int(rom.palettes[slot][i])
 	}
 
 	return 0
@@ -84,6 +88,10 @@ art_put :: proc(rom: ^rico.Memory, kind: Art_Kind, slot, i, v: int) {
 	case .Echo:
 		bytes := cast([^]u8)&rom.echo
 		bytes[i] = u8(v)
+	case .Flag:
+		rom.sprite_flags[slot] = u8(v)
+	case .Color:
+		rom.palettes[slot][i] = u32(v)
 	}
 }
 

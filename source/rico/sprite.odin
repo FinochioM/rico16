@@ -167,9 +167,25 @@ load_palettes :: proc(mem: ^Memory, data: []byte) -> bool {
 	for p in 0..<min(img.height, 16) {
 		for c in 0..<16 {
 			i := (p*img.width + c) * 4
-			mem.palettes[p][c] = u32(px[i]) << 16 | u32(px[i + 1]) << 8 | u32(px[i + 2])
+			mem.palettes[p][c] = snap15(u32(px[i]) << 16 | u32(px[i + 1]) << 8 | u32(px[i + 2]))
 		}
 	}
 
 	return true
+}
+
+fget :: proc(mem: ^Memory, n: int) -> u8 {
+	if n < 0 || n >= MAX_SPRITES {
+		return 0
+	}
+
+	return mem.sprite_flags[n]
+}
+
+fset :: proc(mem: ^Memory, n: int, f: u8) {
+	if n < 0 || n >= MAX_SPRITES {
+		return
+	}
+
+	mem.sprite_flags[n] = f
 }

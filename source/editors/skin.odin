@@ -23,7 +23,7 @@ GRID := [Part][2]int {
 	.Statusbar = {1, 1},
 	.Tabs = {5, 2},
 	.Button = {1, 3},
-	.Icons = {21, 2},
+	.Icons = {32, 2},
 	.Piano = {1, 2},
 	.Rows = {4, 2},
 	.Sfx_Icons = {8, 2},
@@ -44,6 +44,7 @@ GRID := [Part][2]int {
 Icon :: enum u8 {
 	Minus, Plus, Play, Stop, Pen, Fill, Loop_Start, Loop_End, Stop_Here, Eraser,
 	Select, Mirror_X, Mirror_Y, Grid, Size_16, Size_32, Size_64, Brush_1, Brush_2, Brush_3, Brush_4,
+	Flip_H, Flip_V, Rotate, Flag_0, Flag_1, Flag_2, Flag_3, Flag_4, Flag_5, Flag_6, Flag_7,
 }
 
 Tool_Icon :: enum u8 {
@@ -181,6 +182,11 @@ cell :: proc(ed: ^Editors, p: Part, i, row: int, r: Rect) -> bool {
 	}
 
     c := cell_size(ed, p)
+
+	if cell_empty(ed.skin[p], i * c.x, row * c.y, c.x, c.y) {
+		return false
+	}
+
 	rico.blit(ed.mem, ed.skin[p], r.x + (r.w - c.x) / 2, r.y + (r.h - c.y) / 2, i * c.x, row * c.y, c.x, c.y)
 
 	return true
@@ -228,6 +234,18 @@ draw_mouse :: proc(ed: ^Editors, mem: ^rico.Memory, m: platform.Mouse, p: Pointe
     c := cell_size(ed, .Mouse)
 	tip := POINTER_TIP[p]
 	rico.blit(mem, ed.skin[.Mouse], m.x - tip.x, m.y - tip.y, int(p) * c.x, 0, c.x, c.y)
+
+	return true
+}
+
+cell_empty :: proc(img: rico.Image, x, y, w, h: int) -> bool {
+	for j in y..<min(y + h, img.h) {
+		for i in x..<min(x + w, img.w) {
+			if img.px[j * img.w + i] != rico.NO_COLOR {
+				return false
+			}
+		}
+	}
 
 	return true
 }

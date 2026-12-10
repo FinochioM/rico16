@@ -16,7 +16,23 @@ reset_palettes :: proc(mem: ^Memory) {
 }
 
 palset :: proc(mem: ^Memory, p, c: u8, rgb: u32) {
-	mem.palettes[p & 15][c & 15] = rgb & 0xffffff
+	mem.palettes[p & 15][c & 15] = snap15(rgb)
+}
+
+channel15 :: proc(rgb: u32, ch: int) -> int {
+	return int(rgb >> uint(19 - ch * 8) & 31)
+}
+
+rgb15 :: proc(r, g, b: int) -> u32 {
+	r5 := u32(clamp(r, 0, 31))
+	g5 := u32(clamp(g, 0, 31))
+	b5 := u32(clamp(b, 0, 31))
+
+	return (r5 << 3 | r5 >> 2) << 16 | (g5 << 3 | g5 >> 2) << 8 | (b5 << 3 | b5 >> 2)
+}
+
+snap15 :: proc(rgb: u32) -> u32 {
+	return rgb15(channel15(rgb, 0), channel15(rgb, 1), channel15(rgb, 2))
 }
 
 pal :: proc(mem: ^Memory, c0, c1:u8) {
