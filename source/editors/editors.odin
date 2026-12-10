@@ -90,6 +90,13 @@ Editors :: struct {
 	sprite_undo: Art_Undo,
 	map_undo: Art_Undo,
 	echo_page: bool,
+
+	brush: int,
+	mirror_x, mirror_y: bool,
+	stroke: bool,
+	line_from: [2]int,
+	line_set: bool,
+	mods: platform.Mods,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
@@ -98,6 +105,7 @@ init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 	ed.rom = rom
     ed.color = 5
 	ed.size = 1
+	ed.brush = 1
 
 	set_code(ed, "")
 }
@@ -121,6 +129,8 @@ set_status :: proc(ed: ^Editors, text: string, col: u8 = TEXT) {
 
 update :: proc(ed: ^Editors, input: Input) -> Action {
 	ed.mouse = input.mouse
+	ed.mods = input.mods
+	
 	defer {
 		ed.prev_buttons = input.mouse.buttons
 		ed.prev_x, ed.prev_y = input.mouse.x, input.mouse.y

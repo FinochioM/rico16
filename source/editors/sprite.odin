@@ -21,8 +21,12 @@ PAL_DOWN :: Rect{144, 74, 11, 9}
 PAL_UP :: Rect{177, 74, 11, 9}
 PREVIEW :: Rect{191, 26, BLOCK_PIXELS, BLOCK_PIXELS}
 GRID_TOGGLE :: Rect{168, 104, 11, 9}
+MIRROR_X :: Rect{144, 104, 11, 9}
+MIRROR_Y :: Rect{156, 104, 11, 9}
+MAX_BRUSH :: 4
 
 SIZE_LABELS := [3]string{"16", "32", "64"}
+BRUSH_LABELS := [MAX_BRUSH]string{"1", "2", "3", "4"}
 
 NEIGHBOURS := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 
@@ -33,6 +37,10 @@ swatch_rect :: proc(c: int) -> Rect {
 
 size_rect :: proc(i: int) -> Rect {
 	return {144 + i * 12, 92, 11, 9}
+}
+
+brush_rect :: proc(i: int) -> Rect {
+	return {204 + i * 12, 92, 11, 9}
 }
 
 @(private)
@@ -93,6 +101,20 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 			set_size(ed, ed.size / 2)
 		case 'g':
 			ed.grid = !ed.grid
+		case '1':
+			ed.tool = .Pen
+		case '2':
+			ed.tool = .Fill
+		case '3':
+			ed.tool = .Eraser
+		case '[':
+			ed.brush = max(ed.brush - 1, 1)
+		case ']':
+			ed.brush = min(ed.brush + 1, MAX_BRUSH)
+		case 'x':
+			ed.mirror_x = !ed.mirror_x
+		case 'y':
+			ed.mirror_y = !ed.mirror_y
 		}
 	}
 
@@ -108,6 +130,9 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	if clicked(ed, .Left) {
 		art_begin(u)
 	}
+	if .Left not_in m.buttons || !inside(ed, CANVAS) {
+		ed.stroke = false
+	}
 
 	if x, y, ok := canvas_cell(ed); ok {
 		n, i := block_pixel(ed, x, y)
@@ -116,14 +141,24 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 			ed.color = ed.rom.sprites[n][i]
 		} else if .Left in m.buttons {
 			switch ed.tool {
-			case .Pen:
-				art_set(ed, u, .Pixel, n, i, int(ed.color))
+			case .Pen, .Eraser:
+				if !ed.stroke {
+					if .Shift not_in input.mods || !ed.line_set {
+						ed.line_from = {x, y}
+					}
+					ed.stroke = true
+				}
+				stamp_line(ed, u, ed.line_from.x, ed.line_from.y, x, y, tool_color(ed), false)
+				ed.line_from = {x, y}
+				ed.line_set = true
 			case .Fill:
 				if clicked(ed, .Left) {
-					block_fill(ed, u, x, y)
+					if .Ctrl in input.mods {
+						block_replace(ed, u, x, y)
+					} else {
+						block_fill(ed, u, x, y)
+					}
 				}
-			case .Eraser:
-				art_set(ed, u, .Pixel, n, i, 0)
 			}
 		}
 	}
@@ -158,6 +193,18 @@ sprite_update :: proc(ed: ^Editors, input: Input) {
 	}
 	if pressed_on(ed, GRID_TOGGLE) {
 		ed.grid = !ed.grid
+	}
+
+	if pressed_on(ed, MIRROR_X) {
+		ed.mirror_x = !ed.mirror_x
+	}
+	if pressed_on(ed, MIRROR_Y) {
+		ed.mirror_y = !ed.mirror_y
+	}
+	for i in 0..<MAX_BRUSH {
+		if pressed_on(ed, brush_rect(i)) {
+			ed.brush = i + 1
+		}
 	}
 
 	sheet_update(ed)
@@ -232,11 +279,30 @@ sprite_draw :: proc(ed: ^Editors) {
 		}
 	}
 
+	if ed.mirror_x {
+		mx := CANVAS.x + CANVAS.w / 2
+		rico.line(mem, mx, CANVAS.y, mx, CANVAS.y + CANVAS.h - 1, ACCENT)
+	}
+	if ed.mirror_y {
+		my := CANVAS.y + CANVAS.h / 2
+		rico.line(mem, CANVAS.x, my, CANVAS.x + CANVAS.w - 1, my, ACCENT)
+	}
+
 	if x, y, ok := canvas_cell(ed); ok {
-		cx := CANVAS.x + x * zoom
-		cy := CANVAS.y + y * zoom
-		if zoom != ZOOM || !outline(ed, .Pixel, {cx, cy, zoom, zoom}) {
-			rico.rect(mem, cx, cy, cx + zoom - 1, cy + zoom - 1, ACCENT)
+		b := ed.brush
+		if ed.tool == .Fill {
+			b = 1
+		}
+
+		if ed.tool != .Fill && .Shift in ed.mods && ed.line_set && .Left not_in ed.mouse.buttons {
+			stamp_line(ed, nil, ed.line_from.x, ed.line_from.y, x, y, tool_color(ed), true)
+		}
+
+		cx := CANVAS.x + (x - (b - 1) / 2) * zoom
+		cy := CANVAS.y + (y - (b - 1) / 2) * zoom
+		w := b * zoom
+		if zoom != ZOOM || b != 1 || !outline(ed, .Pixel, {cx, cy, zoom, zoom}) {
+			clip_frame(mem, {cx + 1, cy + 1, w - 2, w - 2}, CANVAS, ACCENT)
 		}
 	}
 
@@ -262,6 +328,12 @@ sprite_draw :: proc(ed: ^Editors) {
 	}
 	button(ed, GRID_TOGGLE, "#", ed.grid, .Tools, int(Tool_Icon.Grid))
 
+	button(ed, MIRROR_X, "x", ed.mirror_x, .Tools, int(Tool_Icon.Mirror_X))
+	button(ed, MIRROR_Y, "y", ed.mirror_y, .Tools, int(Tool_Icon.Mirror_Y))
+	for i in 0..<MAX_BRUSH {
+		button(ed, brush_rect(i), BRUSH_LABELS[i], ed.brush == i + 1)
+	}
+
 	draw_block(ed, PREVIEW.x, PREVIEW.y, 1, PREVIEW)
 	if 3 * side + 4 <= PREVIEW.w {
 		draw_block(ed, PREVIEW.x + side + 4, PREVIEW.y, 2, PREVIEW)
@@ -278,4 +350,94 @@ sprite_status :: proc(ed: ^Editors) -> string {
 	}
 
 	return fmt.tprintf("sprite %d  %dx%d  c %d", ed.sprite, side, side, ed.color)
+}
+
+@(private)
+tool_color :: proc(ed: ^Editors) -> u8 {
+	if ed.tool == .Eraser {
+		return 0
+	}
+
+	return ed.color
+}
+
+@(private)
+stamp :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int, c: u8, preview: bool) {
+	side := rico.SPRITE_SIZE * ed.size
+	zoom := ZOOM / ed.size
+	x0 := x - (ed.brush - 1) / 2
+	y0 := y - (ed.brush - 1) / 2
+
+	for by in y0..<y0 + ed.brush {
+		for bx in x0..<x0 + ed.brush {
+			for m in 0..<4 {
+				mx, my := bx, by
+				if m & 1 != 0 {
+					if !ed.mirror_x {
+						continue
+					}
+					mx = side - 1 - bx
+				}
+				if m & 2 != 0 {
+					if !ed.mirror_y {
+						continue
+					}
+					my = side - 1 - by
+				}
+				if mx < 0 || my < 0 || mx >= side || my >= side {
+					continue
+				}
+
+				n, i := block_pixel(ed, mx, my)
+				if preview {
+					fill_pal(ed.mem, {CANVAS.x + mx * zoom, CANVAS.y + my * zoom, zoom, zoom}, c, ed.rom.sprite_pal[n])
+				} else {
+					art_set(ed, u, .Pixel, n, i, int(c))
+				}
+			}
+		}
+	}
+}
+
+@(private)
+stamp_line :: proc(ed: ^Editors, u: ^Art_Undo, x0, y0, x1, y1: int, c: u8, preview: bool) {
+	dx := abs(x1 - x0)
+	dy := -abs(y1 - y0)
+	sx := 1 if x0 < x1 else -1
+	sy := 1 if y0 < y1 else -1
+	err := dx + dy
+	x, y := x0, y0
+
+	for {
+		stamp(ed, u, x, y, c, preview)
+		if x == x1 && y == y1 {
+			break
+		}
+
+		e2 := 2 * err
+		if e2 >= dy {
+			err += dy
+			x += sx
+		}
+		if e2 <= dx {
+			err += dx
+			y += sy
+		}
+	}
+}
+
+@(private)
+block_replace :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int) {
+	side := rico.SPRITE_SIZE * ed.size
+	n, i := block_pixel(ed, x, y)
+	old := ed.rom.sprites[n][i]
+
+	for by in 0..<side {
+		for bx in 0..<side {
+			bn, bi := block_pixel(ed, bx, by)
+			if ed.rom.sprites[bn][bi] == old {
+				art_set(ed, u, .Pixel, bn, bi, int(ed.color))
+			}
+		}
+	}
 }

@@ -1,0 +1,243 @@
+rico16 cart 1
+mode 0
+__lua__
+level = {
+  "................",
+  "..B=Y...........",
+  "................",
+  ".........hhhhh..",
+  ".........h...h..",
+  "...S=W...h.s.h..",
+  ".........h...h..",
+  ".........hhhhh..",
+  "................",
+  "...b.....x......",
+  "................",
+  "......X=P.......",
+  "................",
+  "H=T.............",
+}
+
+kinds = {
+  b = "blob", s = "star", h = "bush", x = "box",
+  B = "w_blob", S = "w_star", H = "w_bush", X = "w_box",
+  ["="] = "w_is", Y = "w_you", W = "w_win", T = "w_stop", P = "w_push",
+}
+
+sprites = {
+  blob = 0, star = 1, bush = 2, box = 3,
+  w_blob = 4, w_star = 5, w_bush = 6, w_box = 7,
+  w_is = 8, w_you = 9, w_win = 10, w_stop = 11, w_push = 12,
+}
+
+layers = { star = 1, bush = 1, box = 2, blob = 4 }
+
+nouns = { w_blob = "blob", w_star = "star", w_bush = "bush", w_box = "box" }
+props = { w_you = "you", w_win = "win", w_stop = "stop", w_push = "push" }
+
+function restart()
+  objs = {}
+  for y = 1, #level do
+    local row = level[y]
+    for x = 1, #row do
+      local k = kinds[string.sub(row, x, x)]
+      if k then
+        table.insert(objs, { k = k, x = x - 1, y = y - 1 })
+      end
+    end
+  end
+  history = {}
+  won = false
+  find_rules()
+end
+
+function is_word(o)
+  return string.sub(o.k, 1, 2) == "w_"
+end
+
+function word_at(x, y)
+  for _, o in ipairs(objs) do
+    if o.x == x and o.y == y and is_word(o) then
+      return o
+    end
+  end
+  return nil
+end
+
+function try_rule(a, dx, dy)
+  local b = word_at(a.x + dx, a.y + dy)
+  local c = word_at(a.x + dx * 2, a.y + dy * 2)
+  if b and c and b.k == "w_is" and props[c.k] then
+    rules[nouns[a.k]][props[c.k]] = true
+    a.on = true
+    b.on = true
+    c.on = true
+  end
+end
+
+function find_rules()
+  rules = { blob = {}, star = {}, bush = {}, box = {} }
+  for _, o in ipairs(objs) do
+    o.on = false
+  end
+  for _, o in ipairs(objs) do
+    if nouns[o.k] then
+      try_rule(o, 1, 0)
+      try_rule(o, 0, 1)
+    end
+  end
+end
+
+function has(o, p)
+  if is_word(o) then
+    return p == "push"
+  end
+  return rules[o.k][p] == true
+end
+
+function push(o, dx, dy)
+  local tx = o.x + dx
+  local ty = o.y + dy
+  if tx < 0 or tx > 15 or ty < 0 or ty > 13 then
+    return false
+  end
+  for _, p in ipairs(objs) do
+    if p.x == tx and p.y == ty then
+      if has(p, "push") then
+        if not push(p, dx, dy) then
+          return false
+        end
+      elseif has(p, "stop") then
+        return false
+      end
+    end
+  end
+  o.x = tx
+  o.y = ty
+  return true
+end
+
+function save()
+  local snap = {}
+  for i, o in ipairs(objs) do
+    snap[i] = { k = o.k, x = o.x, y = o.y }
+  end
+  table.insert(history, snap)
+end
+
+function undo()
+  if #history == 0 then
+    return
+  end
+  objs = table.remove(history)
+  won = false
+  find_rules()
+end
+
+function check_win()
+  for _, a in ipairs(objs) do
+    if has(a, "you") then
+      for _, b in ipairs(objs) do
+        if b.x == a.x and b.y == a.y and has(b, "win") then
+          won = true
+        end
+      end
+    end
+  end
+end
+
+function step(dx, dy)
+  save()
+  local you = {}
+  for _, o in ipairs(objs) do
+    if has(o, "you") then
+      table.insert(you, o)
+    end
+  end
+  for _, o in ipairs(you) do
+    push(o, dx, dy)
+  end
+  find_rules()
+  check_win()
+end
+
+function _init()
+  t = 0
+  restart()
+end
+
+function _update()
+  t = t + 1
+  if btnp(10) then
+    restart()
+    return
+  end
+  if btnp(5) then
+    undo()
+    return
+  end
+  if won then
+    if btnp(4) then
+      restart()
+    end
+    return
+  end
+  if btnp(0) then
+    step(-1, 0)
+  elseif btnp(1) then
+    step(1, 0)
+  elseif btnp(2) then
+    step(0, -1)
+  elseif btnp(3) then
+    step(0, 1)
+  end
+end
+
+function draw_obj(o)
+  local n = sprites[o.k]
+  if o.k == "blob" and t % 40 >= 20 then
+    n = 13
+  end
+  if is_word(o) and not o.on then
+    for c = 2, 15 do
+      pal(c, 3)
+    end
+  end
+  spr(n, o.x * 16, o.y * 16)
+  pal()
+end
+
+function _draw()
+  local w = print("well done!", 0, 0,0)
+  cls(0)
+  for layer = 1, 4 do
+    for _, o in ipairs(objs) do
+      if (layers[o.k] or 3) == layer then
+        draw_obj(o)
+      end
+    end
+  end
+  if won then
+    rectfill(72, 92, 183, 131, 1)
+    rect(72, 92, 183, 131, 15)
+    spr(1, 120, 98)
+    print("well done!", 128 - w // 2, 119, 15)
+  end
+end
+__gfx__
+00000000000000000000000ee000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0000000000000000000000e5fe00000000000000000000000dddddddddddddd00022222222222200002222222222220000222222222222000022222222222200002222222222220000cccccccccccc0000ffffffffffff00009999999999990000eeeeeeeeeeee00000000000000000000000000000000000000000000000000
+000000000000000000000e5fffe0000000000000000000000d444444444444d0021111111111112002111111111111200211111111111120021111111111112002111111111111200cccccccccccccc00ffffffffffffff009991199111999900eee11ee1e1eeee0000000000000000000000000000000000000000000000000
+000000000000000000000e5fffe0000000000000000000000deeeeeeeeeeeed00211cc111c11112002111ff11fff11200211991119191120021111111111112002111111111111200cccccccccccccc00ffffffffffffff009919999919999900eee1e1e1e1eeee0000000000000000000000000000000000000000000000000
+00000aaaaaa000000000efffff5e000000000077770000000dddddddddddddd00211c1c11c1111200211f11111f111200211919119191120021111111111112002111111111111200cc1c1c11cc1c1c00ffffffffffffff009991999919999900eee11ee1e1eeee000000aaaaaa0000000000000000000000000000000000000
+000aaccccccaa0000000effffff5e00000000799997000000d5eeeeeeeeee5d00211cc111c11112002111f1111f111200211991119191120021111111111112002115551155111200cc1c1c1c1c1c1c00ff1f1f111f11ff009999199919999900eee1eee1e1eeee0000aaccccccaa00000000000000000000000000000000000
+00acc55cccccca00eeeeeffffffeeeee00007999999700000dedeeeeeeeeded00211c1c11c111120021111f111f111200211919119191120021ee11ee11e1e2002111511511111200ccc1cc1c1c1c1c00ff1f1ff1ff1f1f009911999919999900eee1eeee11eeee000acc55cccccca0000000000000000000000000000000000
+0ac55ccccccccca0e55fff0ff0fffffe00777995999777000deedeeeeeedeed00211cc111ccc11200211ff1111f111200211991111991120021e1e1e1e1e1e2002111511151111200ccc1cc1c1c1c1c00ff1f1ff1ff1f1f009999999999999900eeeeeeeeeeeeee00ac55ccccccccca000000000000000000000000000000000
+0acccccccccccca00effff0ff0ffffe007997999999799700deeedeeeedeeed0021111111111112002111111111111200211111111111120021ee11e1e11e12002111511115111200ccc1ccc11c111c00ff111ff1ff1f1f009999999999999900eeee11ee1e1eee00accc1cccc1ccca000000000000000000000000000000000
+0accc1cccc1ccca000e5ffbffbfffe0007959989959999700deeeeddddeeeed00211cc111cc1112002111ff11ff111200211199119191120021e1e1e1e1e1e2002115551551111200cccccccccccccc00ff1f1f111f1f1f009911999911999900eee1eeee1e1eee00accc1cccc1ccca000000000000000000000000000000000
+0accc1cccc1ccca0000effffffffe00079999999999899970deeedeeeedeeed00211c1c11c1c11200211f1f11f1f11200211911119191120021ee111ee1e1e2002111111111111200cccccccccccccc00ffffffffffffff009919199919199900eeee1eee111eee00acbbccccccbbca000000000000000000000000000000000
+0acbbcc11ccbbca0000efff00fffe00079999999899999970deedeeeeeedeed00211c1c11cc111200211f1f11ff111200211191119991120021111111111112002111111111111200cccccccccccccc00ffffffffffffff009919199911999900eeeee1ee1e1eee00accccc11ccccca000000000000000000000000000000000
+0acccccccccccca000effffffffffe0079999999999999870dddddddddddddd00211c1c11c1c11200211fff11f1f11200211119119191120021111111111112002111111111111200cccccccccccccc00ffffffffffffff009919199919999900eee11eee1e1eee00acccccccccccca000000000000000000000000000000000
+00abccccccccba0000effeeeeeeffe0078899989998998870deeeeeeeeeeeed002111cc11cc111200211f1f11f1f11200211991119191120021111111111112002111111111111200cccccccccccccc00ffffffffffffff009991199919999900eeeeeeeeeeeeee000abccccccccba0000000000000000000000000000000000
+000aabbbbbbaa0000effe000000effe007888888888888700dddddddddddddd00022222222222200002222222222220000222222222222000022222222222200002222222222220000cccccccccccc0000ffffffffffff00009999999999990000eeeeeeeeeeee00000aabbbbbbaa00000000000000000000000000000000000
+00000aaaaaa000000eee00000000eee00077777777777700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaaaa0000000000000000000000000000000000000
