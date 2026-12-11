@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+new look for the sprite editor, buttons and background are sprites now.
+preview window is draggable.
+flags open in a small window from a button.
+rgb sliders instead of clicking each value.
+map editor with pen, fill and eraser tools.
+tile grid and zoom with the mouse wheel (16, 8 and 4 px tiles).
+all map layers show at once, solo button to see only the one you edit.
+
 ## 0.4.0
 rewrote sprite editor, new layout and features.
 canvas shows 16x16 or x2 and x4 (32, 64).
