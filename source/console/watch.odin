@@ -1,12 +1,10 @@
 package main
 
-import "core:os"
 import "core:strings"
-import "core:time"
 
 Watch :: struct {
 	paths: [3]string,
-	last: [3]time.Time,
+	last: [3]i64,
 }
 
 watch_start :: proc(w: ^Watch, path: string) {
@@ -14,7 +12,7 @@ watch_start :: proc(w: ^Watch, path: string) {
 	w.paths = {path, strings.clone(sheet), strings.clone(pals)}
 
 	for p, i in w.paths {
-		w.last[i], _ = os.modification_time_by_path(p)
+		w.last[i] = file_time(p)
 	}
 }
 
@@ -32,8 +30,8 @@ watch_changed :: proc(w: ^Watch) -> bool {
 			continue
 		}
 
-		t, err := os.modification_time_by_path(p)
-		if err != nil || t == w.last[i] {
+		t := file_time(p)
+		if t == 0 || t == w.last[i] {
 			continue
 		}
 

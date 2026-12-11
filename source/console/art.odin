@@ -1,7 +1,6 @@
 package main
 
 import "core:log"
-import "core:os"
 import "core:strings"
 import "rico16:rico"
 import "rico16:cart"
@@ -19,7 +18,7 @@ load_art :: proc(mem: ^rico.Memory, path: string) {
 
 	cart.clear(mem)
 
-	if data, err := os.read_entire_file(pals, context.temp_allocator); err == nil {
+	if data, ok := file_read(pals); ok {
 		if rico.load_palettes(mem, data) {
 			log.infof("palettes from %s", pals)
 		} else {
@@ -27,7 +26,7 @@ load_art :: proc(mem: ^rico.Memory, path: string) {
 		}
 	}
 
-	if data, err := os.read_entire_file(sheet, context.temp_allocator); err == nil {
+	if data, ok := file_read(sheet); ok {
 		if rico.load_sheet(mem, data) {
 			log.infof("sprites from %s", sheet)
 		} else {
@@ -37,10 +36,9 @@ load_art :: proc(mem: ^rico.Memory, path: string) {
 }
 
 load_r16 :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
-	data, err := os.read_entire_file(path, context.temp_allocator)
-
-	if err != nil {
-		log.errorf("cant read %s: %v", path, err)
+	data, read := file_read(path)
+	if !read {
+		log.errorf("can't read %s", path)
 		return
 	}
 
@@ -54,9 +52,9 @@ load_r16 :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
 }
 
 load_png :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
-	data, err := os.read_entire_file(path, context.temp_allocator)
-	if err != nil {
-		log.errorf("can't read %s: %v", path, err)
+	data, read := file_read(path)
+	if !read {
+		log.errorf("can't read %s", path)
 		return
 	}
 
@@ -70,9 +68,9 @@ load_png :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
 }
 
 load_lua :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
-	data, err := os.read_entire_file(path, context.temp_allocator)
-	if err != nil {
-		log.errorf("can't read %s: %v", path, err)
+	data, read := file_read(path)
+	if !read {
+		log.errorf("can't read %s", path)
 		return
 	}
 

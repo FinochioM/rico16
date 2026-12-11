@@ -1,8 +1,6 @@
 package main
 
 import "core:fmt"
-import "core:os"
-import "core:slice"
 import "core:strings"
 import "rico16:cart"
 import "rico16:luabind"
@@ -75,13 +73,13 @@ run_command :: proc(con: ^Console, line: string) {
 }
 
 find_cart :: proc(name: string) -> string {
-	if os.is_file(name) {
+	if file_exists(name) {
 		return name
 	}
 
 	for ext in ([]string{".r16", ".r16.png", ".lua"}) {
 		p := strings.concatenate({name, ext}, context.temp_allocator)
-		if os.is_file(p) {
+		if file_exists(p) {
 			return p
 		}
 	}
@@ -98,14 +96,13 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 		return false
 	}
 
-	path, err := os.get_absolute_path(found, context.allocator)
-	if err != nil {
+	path, ok := file_abs(found)
+	if !ok {
 		shell_print(sh, fmt.tprintf("can't open %s", found), BAD)
 		return false
 	}
 
 	code: string
-	ok: bool
 
 	switch {
 	case strings.has_suffix(path, ".r16.png"):
@@ -134,7 +131,7 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 	watch_stop(&con.watch)
 	watch_start(&con.watch, con.path)
 
-	_, file := os.split_path(path)
+	_, file := path_split(path)
 	shell_print(sh, fmt.tprintf("loaded %s (%d tokens)", file, luabind.count_tokens(code)), GOOD)
 	return true
 }
@@ -213,12 +210,12 @@ save_rom :: proc(con: ^Console, name: string) {
 		size = fmt.tprintf("%d bytes", len(data))
 	}
 
-	if err := os.write_entire_file(target, data); err != nil {
-		shell_print(sh, fmt.tprintf("can't write %s: %v", target, err), BAD)
+	if !file_write(target, data) {
+		shell_print(sh, fmt.tprintf("can't write %s", target), BAD)
 		return
 	}
 
-	if path, err := os.get_absolute_path(target, context.allocator); err == nil {
+	if path, ok := file_abs(target); ok {
 		delete(con.path)
 		con.path = path
 
@@ -226,27 +223,23 @@ save_rom :: proc(con: ^Console, name: string) {
 		watch_start(&con.watch, con.path)
 	}
 
-	_, file := os.split_path(target)
+	_, file := path_split(target)
 	shell_print(sh, fmt.tprintf("saved %s (%s)", file, size), GOOD)
 }
 
 list_dir :: proc(con: ^Console) {
-	infos, err := os.read_all_directory_by_path(".", context.temp_allocator)
-	if err != nil {
-		shell_print(&con.shell, fmt.tprintf("can't list: %v", err), BAD)
+	infos, ok := dir_list(".")
+	if !ok {
+		shell_print(&con.shell, "can't list this folder", BAD)
 		return
 	}
-
-	slice.sort_by(infos, proc(a, b: os.File_Info) -> bool {
-		return a.name < b.name
-	})
 
 	for fi in infos {
 		if strings.has_prefix(fi.name, ".") {
 			continue
 		}
 
-		if fi.type == .Directory {
+		if fi.is_dir {
 			shell_print(&con.shell, strings.concatenate({fi.name, "/"}, context.temp_allocator), PROMPT)
 		} else if strings.has_suffix(fi.name, ".r16") || strings.has_suffix(fi.name, ".r16.png") || strings.has_suffix(fi.name, ".lua") {
 			shell_print(&con.shell, fi.name, BRIGHT)
@@ -256,13 +249,11 @@ list_dir :: proc(con: ^Console) {
 
 change_dir :: proc(con: ^Console, dir: string) {
 	if dir != "" {
-		if err := os.set_working_directory(dir); err != nil {
+		if !dir_set(dir) {
 			shell_print(&con.shell, fmt.tprintf("no folder %s", dir), BAD)
 			return
 		}
 	}
-
-	if wd, err := os.get_working_directory(context.temp_allocator); err == nil {
-		shell_print(&con.shell, wd)
-	}
+	
+	shell_print(&con.shell, dir_get())
 }

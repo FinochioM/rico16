@@ -1,3 +1,4 @@
+#+build !js
 package main
 
 import "core:fmt"
@@ -124,25 +125,4 @@ export_game :: proc(con: ^Console, name: string) {
 	}
 
 	shell_print(sh, fmt.tprintf("exported %s/web", out), GOOD)
-}
-
-cart_name :: proc(path: string) -> string {
-	_, file := os.split_path(path)
-
-	for ext in ([]string{".r16.png", ".r16", ".lua"}) {
-		if strings.has_suffix(file, ext) {
-			return strings.trim_suffix(file, ext)
-		}
-	}
-
-	return file
-}
-
-cat :: proc(a, b: string) -> string {
-	return strings.concatenate({a, b}, context.temp_allocator)
-}
-
-join :: proc(a, b: string) -> string {
-	p, _ := os.join_path({a, b}, context.temp_allocator)
-	return p
 }

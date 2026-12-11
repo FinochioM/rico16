@@ -1,7 +1,6 @@
 package main
 
 import "core:image/png"
-import "core:os"
 import "core:strings"
 import "rico16:cart"
 import "rico16:rico"
@@ -13,7 +12,7 @@ make_label :: proc(path: string) -> []u32 {
 	defer free(mem)
 	rico.init(mem, .Hires)
 
-	_, file := os.split_path(path)
+	_, file := path_split(path)
 	name := strings.trim_suffix(file, ".r16.png")
 
 	rico.cls(mem, 1)
@@ -30,11 +29,11 @@ make_label :: proc(path: string) -> []u32 {
 	}
 
 	art := strings.concatenate({strings.trim_suffix(path, ".r16.png"), ".label.png"}, context.temp_allocator)
-	data, err := os.read_entire_file(art, context.temp_allocator)
-	if err != nil {
+	data, ok := file_read(art)
+	if !ok {
 		return label
 	}
-
+	
 	img, perr := png.load_from_bytes(data, {.alpha_add_if_missing}, context.temp_allocator)
 	if perr != nil || img.channels != 4 || img.depth != 8 {
 		return label

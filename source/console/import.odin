@@ -1,8 +1,6 @@
 package main
 
 import "core:fmt"
-import "core:os"
-import "core:path/filepath"
 import "core:strconv"
 import "core:strings"
 import "rico16:cart"
@@ -10,10 +8,10 @@ import "rico16:editors"
 import "rico16:rico"
 
 import_file :: proc(rom: ^rico.Memory, file: string, slot_arg: int) -> (msg: string, slot: int, ok: bool) {
-	name := filepath.base(file)
+	_, name := path_split(file)
 
-	data, err := os.read_entire_file(file, context.temp_allocator)
-	if err != nil {
+	data, read := file_read(file)
+	if !read {
 		return fmt.tprintf("can't open %s", name), -1, false
 	}
 
