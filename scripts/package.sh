@@ -37,6 +37,29 @@ if [ "${1:-}" = web ]; then
   exit 0
 fi
 
+if [ "${1:-}" = itch ]; then
+  if [ "$host" != linux ]; then echo "make the itch zip on Linux"; exit 1; fi
+  bash scripts/build.sh release
+  bash scripts/build.sh release windows
+  bash scripts/build_web.sh release
+  bash scripts/build_web.sh release console
+  name="rico16-$version-web"
+  dir="dist/$name"
+  rm -rf "$dir" "dist/$name.zip"
+  mkdir -p "$dir/export/web" "$dir/export/linux" "$dir/export/windows"
+  cp build/release/web_console/* "$dir/"
+  cp build/release/web/* "$dir/export/web/"
+  cp build/release/rico16 build/release/libSDL3.so.0 "$dir/export/linux/"
+  cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$dir/export/windows/"
+  if command -v zip >/dev/null; then
+    (cd "$dir" && zip -qry "../$name.zip" .)
+  else
+    (cd "$dir" && python3 -m zipfile -c "../$name.zip" *)
+  fi
+  echo "made dist/$name.zip"
+  exit 0
+fi
+
 package() {
   os="$1"
   if [ "$os" = "$host" ]; then
@@ -72,5 +95,5 @@ package() {
 case "${1:-}" in
   "") if [ "$host" = linux ]; then package linux; package windows; else package windows; fi ;;
   linux|windows) package "$1" ;;
-  *) echo "usage: bash scripts/package.sh [linux|windows|web <name>_export/web]"; exit 1 ;;
+  *) echo "usage: bash scripts/package.sh [linux|windows|itch|web <name>_export/web]"; exit 1 ;;
 esac

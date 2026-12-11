@@ -17,7 +17,7 @@
 </div></nav>
 
 <main class="wrap" style="max-width:1200px">
-<h1>RICO-16 cheatsheet <span class="muted" style="font-size:14px">v0.3 &middot; print it, it fits on one page</span></h1>
+<h1>RICO-16 cheatsheet <span class="muted" style="font-size:14px">v0.4 &middot; print it, it fits on one page</span></h1>
 
 <div class="sheet">
 <section><h3>cart</h3><pre>function _init()   -- once
@@ -26,8 +26,8 @@ function _draw()   -- after _update</pre></section>
 
 <section><h3>spec</h3><table>
 <tr><td>screen</td><td>256x224 (320x180, 512x448)</td></tr>
-<tr><td>colours</td><td>16 palettes x 16</td></tr>
-<tr><td>sprites</td><td>512 of 16x16</td></tr>
+<tr><td>colours</td><td>16 palettes x 16, 15-bit</td></tr>
+<tr><td>sprites</td><td>512 of 16x16, 8 flags</td></tr>
 <tr><td>map</td><td>4 layers, 128x128 tiles</td></tr>
 <tr><td>code</td><td>Lua 5.4, 16,384 tokens</td></tr>
 <tr><td>sound</td><td>8 voices, 64 KB sound ram</td></tr>
@@ -48,12 +48,14 @@ camera([x],[y])</pre></section>
 sprx(n,cx,cy,[angle],[sx],[sy])
   angle in turns, 0.25 = 90deg
 sset(x,y,[col])   sget(x,y)
-sprpal(n,[p]) -&gt; p</pre></section>
+sprpal(n,[p]) -&gt; p
+fget(n,[f])
+fset(n,[f,]v)</pre></section>
 
 <section><h3>palettes</h3><pre>pal(c0,c1)   pal()
 palt(col,t)  palt()
 palset(p,col,0xrrggbb)</pre>
-<p class="muted" style="margin:4px 0 0">shapes + text use palette 0, sprites their own. colour 0 is transparent.</p></section>
+<p class="muted" style="margin:4px 0 0">shapes + text use palette 0, sprites their own. colour 0 is transparent. rgb snaps to 15-bit.</p></section>
 
 <section><h3>map</h3><pre>map(layer,[x],[y])
 mget(layer,cx,cy)
@@ -100,6 +102,19 @@ btnp(b,[player])</pre><table>
 <tr><td>tab</td><td>(running) next screen mode</td></tr>
 <tr><td>ctrl+z / y</td><td>undo / redo</td></tr>
 <tr><td>right click</td><td>pick colour / tile</td></tr>
+</table></section>
+
+<section><h3>sprite editor</h3><table>
+<tr><td>1 2 3 4</td><td>pen fill eraser select</td></tr>
+<tr><td>[ ]</td><td>brush 1-4</td></tr>
+<tr><td>shift+click</td><td>line</td></tr>
+<tr><td>ctrl+fill</td><td>replace colour</td></tr>
+<tr><td>x y / g</td><td>mirror / grid</td></tr>
+<tr><td>wheel - =</td><td>canvas 16 32 64</td></tr>
+<tr><td>h v r</td><td>flip h, flip v, rotate</td></tr>
+<tr><td>shift+arrows</td><td>wrap-shift</td></tr>
+<tr><td>ctrl+a c x v</td><td>select all, copy, cut, paste</td></tr>
+<tr><td>r g b &lt; &gt;</td><td>colour 0-31, shift 4</td></tr>
 </table></section>
 
 <section><h3>lua</h3><pre>table string math coroutine utf8

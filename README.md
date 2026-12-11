@@ -19,8 +19,8 @@ the built-in editors and save everything as one cart file (or a png).
 | | |
 |---|---|
 | Display | 256x224, also 320x180 and 512x448 |
-| Colours | 16 palettes of 16 colours, every sprite picks one |
-| Sprites | 512 of 16x16, flip, rotate and scale |
+| Colours | 16 palettes of 16 colours from 15-bit RGB, every sprite picks one |
+| Sprites | 512 of 16x16, flip, rotate and scale, 8 flags each |
 | Map | 4 layers up to 128x128 tiles, scroll, Mode 7 |
 | Sound | SNES-style chip: 8 voices, 64 KB sound RAM, BRR samples, ADSR, echo |
 | Input | 4 SNES-style pads: d-pad, A B X Y, L R, start, select |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+rewrote sprite editor, new layout and features.
+canvas shows 16x16 or x2 and x4 (32, 64).
+brush sizes from 1 to 4, lines with shift.
+mirror drawing.
+select tool to move, copy, cut or paste.
+flip, rotate and wrap-shift.
+8flags per sprite, `fget` and `fset` api functions.
+colour editor for changing palettes (basic implementation, will change in the future)
+
 ## 0.3.0
 sound chip similar to the one on the SNES (8voices, 32khz stereo, 64kb ram)
 samples are real brr, 32 sample slots.

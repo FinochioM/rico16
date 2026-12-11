@@ -18,7 +18,7 @@
 
 <main class="wrap">
 <h1>RICO-16</h1>
-<p class="muted">v0.3 &middot; this page is for v0.3, things will change</p>
+<p class="muted">v0.4 &middot; this page is for v0.4, things will change</p>
 
 <ul class="toc">
   <li><a href="#welcome">Welcome</a></li>
@@ -76,8 +76,8 @@ end</pre>
 <h2 id="spec">Specification</h2>
 <table class="spec">
 <tr><td>DISPLAY</td><td>256x224 pixels. Also 320x180 (wide) and 512x448 (hires), see <a href="#carts">cart files</a>.</td></tr>
-<tr><td>COLOURS</td><td>16 palettes of 16 colours, any 24-bit RGB. Every sprite picks its own palette.</td></tr>
-<tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale. The sheet is 256x512 pixels.</td></tr>
+<tr><td>COLOURS</td><td>16 palettes of 16 colours, picked from 32,768 (15-bit RGB, 0-31 per channel). Every sprite picks its own palette.</td></tr>
+<tr><td>SPRITES</td><td>512 sprites of 16x16 pixels, flip, rotate and scale, 8 flags each. The sheet is 256x512 pixels.</td></tr>
 <tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
 <tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start, select. Keyboard is player 1, gamepads work too.</td></tr>
 <tr><td>SOUND</td><td>A sound chip like the SNES one: 8 voices, 32 kHz stereo, 64 KB of sound RAM for BRR samples and echo, 32 sample slots, ADSR, noise, echo. 64 sfx.</td></tr>
@@ -128,6 +128,8 @@ end</pre>
 <tr><td><code class="fn">sset(x, y, [col=7])</code></td><td>Set a pixel on the sprite sheet (256x512). Sprite <code>n</code> is at <code>(n % 16) * 16, (n // 16) * 16</code>.</td></tr>
 <tr><td><code class="fn">sget(x, y) -&gt; col</code></td><td>Read a pixel from the sprite sheet.</td></tr>
 <tr><td><code class="fn">sprpal(n, [p]) -&gt; p</code></td><td>Get the palette sprite <code>n</code> uses, or set it to <code>p</code> (0-15). See <a href="#color">colour</a>.</td></tr>
+<tr><td><code class="fn">fget(n, [f]) -&gt; flags</code></td><td>Get the 8 flags of sprite <code>n</code> as a number (0-255), or just flag <code>f</code> (0-7) as true / false. Use them for whatever you want, like "this tile is a wall": <code>if fget(mget(0, cx, cy), 0) then</code>.</td></tr>
+<tr><td><code class="fn">fset(n, [f,] v)</code></td><td>Set all 8 flags of sprite <code>n</code> to <code>v</code> (0-255), or flag <code>f</code> (0-7) to <code>v</code> (true / false). You can also set them in the sprite editor, they're saved with the cart.</td></tr>
 </table>
 
 <h3>Palettes</h3>
@@ -136,7 +138,7 @@ end</pre>
 <tr><td><code class="fn">pal()</code></td><td>Reset all <code>pal</code> swaps and transparency.</td></tr>
 <tr><td><code class="fn">palt(col, transparent)</code></td><td>Make a colour transparent (or not) when drawing sprites and maps. Colour 0 is transparent by default.</td></tr>
 <tr><td><code class="fn">palt()</code></td><td>Reset transparency: only colour 0.</td></tr>
-<tr><td><code class="fn">palset(p, col, rgb)</code></td><td>Change colour <code>col</code> of palette <code>p</code> to an RGB value, like <code>palset(1, 5, 0xff8800)</code>. It changes the colour everywhere on screen right away.</td></tr>
+<tr><td><code class="fn">palset(p, col, rgb)</code></td><td>Change colour <code>col</code> of palette <code>p</code> to an RGB value, like <code>palset(1, 5, 0xff8800)</code>. It changes the colour everywhere on screen right away. Colours are 15-bit, so the value snaps to the nearest one it can show (<code>0xff8800</code> becomes <code>0xff8c00</code>).</td></tr>
 </table>
 
 <h3>Map</h3>
@@ -213,16 +215,33 @@ end</pre>
 </table>
 <p>The status bar shows the line and how many tokens you've used.</p>
 <h3>Sprite</h3>
+<p>The bar at the top has the canvas size (16, 32, 64), brush size (1-4), mirror x / y, grid, and flip h, flip v, rotate. Tools are on the left (pen, fill, eraser, select), then the colours, the palette and the r g b of the picked colour. The canvas is in the middle, the preview and the 8 flags on the right, the sheet at the bottom.</p>
+<p>The canvas can show 1, 2x2 or 4x4 sprites (16, 32 or 64 pixels), so you can draw something big in one go. Everything you do works on the whole block.</p>
 <table>
-<tr><td>left click</td><td>Paint with the pen, fill or eraser</td></tr>
+<tr><td>left click</td><td>Use the tool</td></tr>
 <tr><td>right click</td><td>Pick the colour under the mouse</td></tr>
-<tr><td>arrows</td><td>Previous / next sprite (up and down jump a row)</td></tr>
-<tr><td><code>pal - +</code></td><td>Change the palette this sprite uses</td></tr>
-<tr><td>1-8</td><td>Sheet pages, 64 sprites each</td></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Pen, fill, eraser, select</td></tr>
+<tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Brush size down / up (1-4)</td></tr>
+<tr><td><kbd>shift</kbd>+click</td><td>Pen / eraser: line from the last point</td></tr>
+<tr><td><kbd>ctrl</kbd>+click with fill</td><td>Replace that colour everywhere on the canvas</td></tr>
+<tr><td><kbd>x</kbd> / <kbd>y</kbd></td><td>Mirror what you draw on x / y</td></tr>
+<tr><td><kbd>g</kbd></td><td>Grid between the sprites on / off</td></tr>
+<tr><td>wheel on the canvas, <kbd>-</kbd> / <kbd>=</kbd></td><td>Canvas size 64 / 32 / 16</td></tr>
+<tr><td>select tool</td><td>Drag a box, then drag it to move it</td></tr>
+<tr><td>arrows</td><td>Nudge the selection. With nothing selected: previous / next sprite (up and down jump a row)</td></tr>
+<tr><td><kbd>shift</kbd>+arrows</td><td>Wrap-shift by 1 pixel (what goes out comes back on the other side), good for tiles</td></tr>
+<tr><td><kbd>h</kbd> <kbd>v</kbd> <kbd>r</kbd></td><td>Flip h, flip v, rotate 90&deg;. On the selection, or the whole canvas if nothing is selected</td></tr>
+<tr><td><kbd>ctrl+a</kbd></td><td>Select all</td></tr>
+<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd></td><td>Copy, cut, paste. It pastes where the mouse is and colour 0 is see-through. With nothing selected it copies the whole canvas with the palettes</td></tr>
+<tr><td><kbd>delete</kbd></td><td>Clear the selection, or the whole canvas</td></tr>
+<tr><td><code>pal - +</code></td><td>Change the palette of the sprites on the canvas</td></tr>
+<tr><td><code>r g b &lt; &gt;</code></td><td>Change the picked colour in that palette, 0-31 per channel (<kbd>shift</kbd>: 4 at a time)</td></tr>
+<tr><td>flags 0-7</td><td>Turn a flag on / off for the sprites on the canvas, read them with <code>fget</code></td></tr>
+<tr><td>sheet</td><td>Click a sprite, or drag to pick a 2x2 / 4x4 block. Wheel or the page buttons change the page (64 sprites each)</td></tr>
 </table>
 <h3>Map</h3>
 <table>
-<tr><td>left click</td><td>Put the selected sprite</td></tr>
+<tr><td>left click</td><td>Put the selected sprite (or the whole block you picked)</td></tr>
 <tr><td>right click</td><td>Pick the sprite under the mouse</td></tr>
 <tr><td>arrows, middle drag</td><td>Scroll</td></tr>
 <tr><td>layer 0-3</td><td>Pick the layer you're editing (the ones below are drawn too)</td></tr>
@@ -244,14 +263,14 @@ end</pre>
 <p>Drop a <code>.wav</code> or <code>.brr</code> file on the window to put it in the current slot. The bar at the top right of the sample panel is sound RAM: samples from the left, echo from the right.</p>
 
 <h2 id="color">How colour works</h2>
-<p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code>. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
+<p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code> or the r g b buttons in the sprite editor. Colours are 15-bit like on a 16-bit console: 0-31 for red, green and blue, 32,768 in total. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
 <p>Shapes, text and <code>cls</code> always use palette 0. Colour 0 is transparent for sprites and maps unless you change it with <code>palt</code>.</p>
 <table>
 <tr><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th></tr>
-<tr><td>0</td><td><span class="pill" style="background:#1a1625">1a1625</span></td><td>4</td><td><span class="pill" style="background:#c9c3d6;color:#1a1625">c9c3d6</span></td><td>8</td><td><span class="pill" style="background:#4f7a7a">4f7a7a</span></td><td>12</td><td><span class="pill" style="background:#e39a9a;color:#1a1625">e39a9a</span></td></tr>
-<tr><td>1</td><td><span class="pill" style="background:#2e2a3f">2e2a3f</span></td><td>5</td><td><span class="pill" style="background:#f2ece4;color:#1a1625">f2ece4</span></td><td>9</td><td><span class="pill" style="background:#8db3a8;color:#1a1625">8db3a8</span></td><td>13</td><td><span class="pill" style="background:#8a5a44">8a5a44</span></td></tr>
-<tr><td>2</td><td><span class="pill" style="background:#4a4560">4a4560</span></td><td>6</td><td><span class="pill" style="background:#5c6f8f">5c6f8f</span></td><td>10</td><td><span class="pill" style="background:#6b3d5c">6b3d5c</span></td><td>14</td><td><span class="pill" style="background:#c98f5e;color:#1a1625">c98f5e</span></td></tr>
-<tr><td>3</td><td><span class="pill" style="background:#7a7391">7a7391</span></td><td>7</td><td><span class="pill" style="background:#2f4a52">2f4a52</span></td><td>11</td><td><span class="pill" style="background:#b0607a">b0607a</span></td><td>15</td><td><span class="pill" style="background:#e3c78f;color:#1a1625">e3c78f</span></td></tr>
+<tr><td>0</td><td><span class="pill" style="background:#181021">181021</span></td><td>4</td><td><span class="pill" style="background:#cec6d6;color:#181021">cec6d6</span></td><td>8</td><td><span class="pill" style="background:#4a7b7b">4a7b7b</span></td><td>12</td><td><span class="pill" style="background:#e79c9c;color:#181021">e79c9c</span></td></tr>
+<tr><td>1</td><td><span class="pill" style="background:#292939">292939</span></td><td>5</td><td><span class="pill" style="background:#f7efe7;color:#181021">f7efe7</span></td><td>9</td><td><span class="pill" style="background:#8cb5ad;color:#181021">8cb5ad</span></td><td>13</td><td><span class="pill" style="background:#8c5a42">8c5a42</span></td></tr>
+<tr><td>2</td><td><span class="pill" style="background:#4a4263">4a4263</span></td><td>6</td><td><span class="pill" style="background:#5a6b8c">5a6b8c</span></td><td>10</td><td><span class="pill" style="background:#6b395a">6b395a</span></td><td>14</td><td><span class="pill" style="background:#ce8c5a;color:#181021">ce8c5a</span></td></tr>
+<tr><td>3</td><td><span class="pill" style="background:#7b7394">7b7394</span></td><td>7</td><td><span class="pill" style="background:#294a52">294a52</span></td><td>11</td><td><span class="pill" style="background:#b5637b">b5637b</span></td><td>15</td><td><span class="pill" style="background:#e7c68c;color:#181021">e7c68c</span></td></tr>
 </table>
 
 <h2 id="tokens">Tokens</h2>
@@ -259,7 +278,7 @@ end</pre>
 
 <h2 id="carts">Cart files</h2>
 <table>
-<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, maps, palettes, sound RAM and sfx. Easy to diff and keep in git.</td></tr>
+<tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, sprite flags, maps, palettes, sound RAM and sfx. Easy to diff and keep in git.</td></tr>
 <tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 512x512 png, so it shows a label. Up to 128 KB. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
 <tr><td><code>.lua</code></td><td>Just code. Loads fine, saving turns it into a <code>.r16</code>.</td></tr>
 </table>

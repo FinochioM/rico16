@@ -192,7 +192,7 @@ read_pal :: proc(mem: ^rico.Memory, line:string, row:int) {
 	}
 
 	for c in 0..<min(len(line) / 6, 16) {
-		mem.palettes[row][c] = u32(unhex(line, c * 6, 6))
+		mem.palettes[row][c] = rico.snap15(u32(unhex(line, c * 6, 6)))
 	}
 }
 

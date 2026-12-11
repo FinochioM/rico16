@@ -1,4 +1,4 @@
-# RICO-16 cheatsheet (v0.3)
+# RICO-16 cheatsheet (v0.4)
 
 Full docs: https://rico16.com/learn
 
@@ -32,6 +32,8 @@ Colours are 0-15, default 7.
 | `sprx(n, cx, cy, [angle], [sx], [sy])` | centred, rotated (turns, 0.25 = 90 deg) and scaled |
 | `sset(x, y, [col])` / `sget(x, y)` | sprite sheet pixels (256x512) |
 | `sprpal(n, [p]) -> p` | get / set the palette of a sprite |
+| `fget(n, [f])` | flags of a sprite (0-255), or flag f (0-7) as true / false |
+| `fset(n, [f,] v)` | set all flags, or flag f to true / false |
 
 ## palettes
 
@@ -39,7 +41,7 @@ Colours are 0-15, default 7.
 |---|---|
 | `pal(c0, c1)` / `pal()` | draw c0 as c1 / reset |
 | `palt(col, transparent)` / `palt()` | transparency / reset (only 0) |
-| `palset(p, col, 0xrrggbb)` | change a colour of palette p |
+| `palset(p, col, 0xrrggbb)` | change a colour of palette p (snaps to 15-bit) |
 
 Shapes and text use palette 0, sprites use their own.
 
@@ -95,3 +97,22 @@ Notes are 0-95, 57 is a-4. Echo is on for sfx that have the echo switch on.
 | ctrl+z / ctrl+y | undo / redo (code, sprite, map, sfx) |
 | z s x d c... q 2 w 3 e... | sfx editor: play notes, shift+z / shift+x octave, space plays |
 | tab (running) | try the next screen mode |
+
+## sprite editor
+
+| | |
+|---|---|
+| 1 2 3 4 | pen, fill, eraser, select |
+| [ ] | brush size 1-4 |
+| shift+click | line from the last point |
+| ctrl+click (fill) | replace a colour |
+| right click | pick colour |
+| x y | mirror on x / y |
+| g | grid |
+| wheel, - = | canvas 16 / 32 / 64 |
+| h v r | flip h, flip v, rotate (selection or canvas) |
+| shift+arrows | wrap-shift 1 px |
+| arrows | nudge selection / next sprite |
+| ctrl+a c x v, delete | select all, copy, cut, paste, clear |
+| r g b < > | edit the picked colour, 0-31 (shift: 4) |
+| drag on the sheet | pick a 2x2 / 4x4 block |
