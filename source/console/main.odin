@@ -253,7 +253,11 @@ console_step :: proc(con: ^Console) -> bool {
 	pf.show_cursor(!own_mouse)
 
 	w, h := rico.screen_size(screen)
-	rico.to_rgb(screen, con.pixels)
+	if con.state == .Editor {
+		editors.to_rgb(&con.ed, con.pixels)
+	} else {
+		rico.to_rgb(screen, con.pixels)
+	}
 	pf.present(con.pixels, w, h)
 
 	free_all(context.temp_allocator)

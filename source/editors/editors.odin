@@ -2,6 +2,7 @@ package editors
 
 import "core:fmt"
 import "core:strings"
+import "core:slice"
 import "rico16:platform"
 import "rico16:rico"
 
@@ -69,6 +70,7 @@ Editors :: struct {
 	grid: bool,
 	sheet_from: int,
 	sheet_drag: bool,
+	sheet_scroll: int,
 	page: int,
 	color: u8,
 	tool: Tool,
@@ -109,15 +111,32 @@ Editors :: struct {
 	clip_w, clip_h: int,
 	clip_block: bool,
 	clip_pal: [MAX_BLOCK * MAX_BLOCK]u8,
+
+	preview_on, preview_drag: bool,
+	preview_at, preview_grab: [2]int,
+	flags_open: bool,
+	ui_hold: bool,
+	slider: int,
+	slider_on: bool,
+
+	content: []bool,
+
+	map_tool: Tool,
+	map_zoom: int,
+	map_grid, map_solo: bool,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
 	ed.mem = new(rico.Memory)
 	rico.init(ed.mem, .Standard)
 	ed.rom = rom
+	ed.content = make([]bool, rico.SCREEN_MAX_W * rico.SCREEN_MAX_H)
     ed.color = 5
 	ed.size = 1
 	ed.brush = 1
+	ed.preview_on = true
+	ed.preview_at = {CANVAS.x + CANVAS.w, CANVAS.y}
+	ed.map_grid = true
 
 	set_code(ed, "")
 }
@@ -129,6 +148,7 @@ destroy :: proc(ed: ^Editors) {
 	art_destroy(&ed.sfx_undo)
 	skin_destroy(ed)
 	delete(ed.status)
+	delete(ed.content)
 	free(ed.mem)
 }
 
@@ -204,6 +224,7 @@ draw :: proc(ed: ^Editors) {
 
 	mem.palettes = ed.rom.palettes
 	ed.pointer = .Arrow
+	slice.zero(ed.content)
 
 	rico.cls(mem, BG)
 
@@ -278,10 +299,7 @@ status_text :: proc(ed: ^Editors) -> string {
 	case .Sprite:
 		return sprite_status(ed)
 	case .Map:
-		if cx, cy, ok := map_cell(ed); ok {
-			return fmt.tprintf("x %d y %d   tile %d", cx, cy, ed.sprite)
-		}
-		return fmt.tprintf("tile %d   layer %d", ed.sprite, ed.layer)
+		return map_status(ed)
 	case .Sfx:
 		return sfx_status(ed)
 	case .Music:
@@ -329,4 +347,19 @@ tab_key :: proc(ed: ^Editors, keys: platform.Keys) -> bool {
 	}
 
 	return false
+}
+
+to_rgb :: proc(ed: ^Editors, out: []u32) {
+	mem := ed.mem
+	w, h := rico.screen_size(mem)
+	ui := rico.RICO_PALETTE
+
+	for i in 0..<w * h {
+		c := mem.screen[i]
+		if ed.content[i] {
+			out[i] = mem.palettes[c >> 4][c & 15]
+		} else {
+			out[i] = ui[c & 15]
+		}
+	}
 }

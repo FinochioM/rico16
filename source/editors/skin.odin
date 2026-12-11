@@ -7,6 +7,7 @@ Part :: enum u8 {
 	Cursor, Topbar, Statusbar, Tabs, Button, Icons,
 	Piano, Rows, Sfx_Icons, Shapes, Meter, Panel, Select, Pixel, Swatch, Mouse,
     Layout_Code, Layout_Sprite, Layout_Map, Layout_Sfx, Layout_Music,
+	Iconbutton, Window, Knob,
 }
 
 LAYOUTS := [Tab]Part {
@@ -23,7 +24,7 @@ GRID := [Part][2]int {
 	.Statusbar = {1, 1},
 	.Tabs = {5, 2},
 	.Button = {1, 3},
-	.Icons = {32, 2},
+	.Icons = {50, 2},
 	.Piano = {1, 2},
 	.Rows = {4, 2},
 	.Sfx_Icons = {8, 2},
@@ -39,12 +40,17 @@ GRID := [Part][2]int {
 	.Layout_Music = {1, 1},
 	.Shapes = {4, 2},
 	.Meter = {1, 2},
+	.Iconbutton = {1, 3},
+	.Window = {1, 1},
+	.Knob = {2, 1},
 }
 
 Icon :: enum u8 {
 	Minus, Plus, Play, Stop, Pen, Fill, Loop_Start, Loop_End, Stop_Here, Eraser,
 	Select, Mirror_X, Mirror_Y, Grid, Size_16, Size_32, Size_64, Brush_1, Brush_2, Brush_3, Brush_4,
 	Flip_H, Flip_V, Rotate, Flag_0, Flag_1, Flag_2, Flag_3, Flag_4, Flag_5, Flag_6, Flag_7,
+	Layer_0, Layer_1, Layer_2, Layer_3, Solo, Preview, Flags, Arrow_Left, Arrow_Right,
+	Page_1, Page_2, Page_3, Page_4, Page_5, Page_6, Page_7, Page_8, Close,
 }
 
 Tool_Icon :: enum u8 {
@@ -60,6 +66,9 @@ POINTER_TIP := [Pointer][2]int {
 	.Hand = {2, 0},
 	.Beam = {4, 4},
 }
+
+WIN_SIDE :: 3
+WIN_TOP :: 6
 
 ui_file :: proc($name: string) -> []u8 {
 	when #exists("../../assets/ui/" + name) {
@@ -113,6 +122,12 @@ skin_file :: proc(p: Part) -> []u8 {
 		return ui_file("shapes.png")
 	case .Meter:
 		return ui_file("meter.png")
+	case .Iconbutton:
+		return ui_file("iconbutton.png")
+	case .Window:
+		return ui_file("window.png")
+	case .Knob:
+		return ui_file("knob.png")
 	}
 
 	return nil
@@ -248,4 +263,62 @@ cell_empty :: proc(img: rico.Image, x, y, w, h: int) -> bool {
 	}
 
 	return true
+}
+
+window_edges :: proc(ed: ^Editors) -> (side, top, bottom: int) {
+	if !has(ed, .Window) {
+		return WIN_SIDE, WIN_TOP, WIN_SIDE
+	}
+
+	img := ed.skin[.Window]
+	side = img.w / 2
+	bottom = side
+	top = img.h - 1 - bottom
+	return
+}
+
+window_close :: proc(ed: ^Editors, r: Rect) -> Rect {
+	side, top, _ := window_edges(ed)
+	return {r.x + r.w - side - 7, r.y + (top - 7) / 2, 7, 7}
+}
+
+window :: proc(ed: ^Editors, r: Rect) {
+	mem := ed.mem
+	side, top, bottom := window_edges(ed)
+
+	if !has(ed, .Window) {
+		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, BG)
+		rico.rectfill(mem, r.x, r.y, r.x + r.w - 1, r.y + top - 1, BAR)
+		rico.rect(mem, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, DIM)
+	} else {
+		img := ed.skin[.Window]
+		right := r.x + r.w - side
+		low := r.y + r.h - bottom
+
+		rico.blit(mem, img, r.x, r.y, 0, 0, side, top)
+		rico.blit(mem, img, right, r.y, side + 1, 0, side, top)
+		rico.blit(mem, img, r.x, low, 0, top + 1, side, bottom)
+		rico.blit(mem, img, right, low, side + 1, top + 1, side, bottom)
+
+		for x in r.x + side..<right {
+			rico.blit(mem, img, x, r.y, side, 0, 1, top)
+			rico.blit(mem, img, x, low, side, top + 1, 1, bottom)
+		}
+
+		for y in r.y + top..<low {
+			rico.blit(mem, img, r.x, y, 0, top, side, 1)
+			rico.blit(mem, img, right, y, side + 1, top, side, 1)
+			for x in r.x + side..<right {
+				rico.blit(mem, img, x, y, side, top, 1, 1)
+			}
+		}
+	}
+
+	c := window_close(ed, r)
+	if inside(ed, c) {
+		ed.pointer = .Hand
+	}
+	if !cell(ed, .Icons, int(Icon.Close), 0, c) {
+		rico.print(mem, "x", c.x + 2, c.y, TEXT)
+	}
 }

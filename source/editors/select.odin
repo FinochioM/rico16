@@ -63,7 +63,7 @@ sel_mouse :: proc(ed: ^Editors, u: ^Art_Undo) {
 
 	x, y := canvas_clamped(ed)
 
-	if clicked(ed, .Left) && inside(ed, CANVAS) {
+	if clicked(ed, .Left) && canvas_free(ed) {
 		if ed.sel_on && x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h {
 			ed.sel_moving = true
 			ed.sel_grab = {x - s.x, y - s.y}
