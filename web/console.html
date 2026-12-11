@@ -21,6 +21,11 @@
 	const canvas = document.getElementById("canvas");
 	const start = document.getElementById("start");
 	const BLOCKED = "sropfgdhlnujkbe";
+	const EXPORT_FILES = [
+		"web/index.html", "web/rico16.js", "web/rico16.wasm", "web/icon.png",
+		"linux/rico16", "linux/libSDL3.so.0",
+		"windows/rico16.exe", "windows/SDL3.dll", "windows/lua54.dll",
+	];
 	let dirty = false;
 
 	canvas.addEventListener("contextmenu", e => e.preventDefault());
@@ -49,6 +54,33 @@
 	window.addEventListener("pagehide", save);
 	document.addEventListener("visibilitychange", save);
 
+	window.rico_download = path => {
+		const data = Module.FS.readFile(path);
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([data]));
+		a.download = path.split("/").pop();
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+	};
+
+	const fetchExport = async () => {
+		for (const f of EXPORT_FILES) {
+			try {
+				const res = await fetch("export/" + f);
+				if (!res.ok) {
+					continue;
+				}
+				const data = new Uint8Array(await res.arrayBuffer());
+				Module.FS.mkdirTree("/rico/" + f.split("/")[0]);
+				Module.FS.writeFile("/rico/" + f, data);
+			} catch (e) {
+				console.log(e);
+			}
+		}
+	};
+
 	var Module = {
 		canvas: canvas,
 
@@ -73,6 +105,7 @@
 				const ok = Module._web_start();
 				msg.textContent = ok ? "" : "can't start RICO-16";
 				canvas.focus();
+				fetchExport();
 			});
 		},
 	};

@@ -191,3 +191,11 @@ path_split :: proc(path: string) -> (dir, file: string) {
 join :: proc(a, b: string) -> string {
 	return slashpath.join({a, b}, context.temp_allocator)
 }
+
+keep_dropped :: proc(path: string) -> string {
+	_, file := path_split(path)
+	if !file_copy(file, path) {
+		return path
+	}
+	return file
+}

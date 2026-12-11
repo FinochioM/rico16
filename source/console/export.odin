@@ -126,3 +126,7 @@ export_game :: proc(con: ^Console, name: string) {
 
 	shell_print(sh, fmt.tprintf("exported %s/web", out), GOOD)
 }
+
+download_cart :: proc(con: ^Console, name: string) {
+	shell_print(&con.shell, "download only available on web version, your cart is already a saved file", TEXT)
+}

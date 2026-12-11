@@ -17,3 +17,8 @@ cart_name :: proc(path: string) -> string {
 cat :: proc(a, b: string) -> string {
 	return strings.concatenate({a, b}, context.temp_allocator)
 }
+
+is_cart :: proc(path: string) -> bool {
+	lower := strings.to_lower(path, context.temp_allocator)
+	return strings.has_suffix(lower, ".r16") || strings.has_suffix(lower, ".r16.png") || strings.has_suffix(lower, ".lua")
+}

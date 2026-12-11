@@ -83,3 +83,7 @@ join :: proc(a, b: string) -> string {
 	p, _ := os.join_path({a, b}, context.temp_allocator)
 	return p
 }
+
+keep_dropped :: proc(path: string) -> string {
+	return path
+}

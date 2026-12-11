@@ -74,6 +74,16 @@ import_sample :: proc(con: ^Console, file, slot_arg: string) {
 }
 
 drop_file :: proc(con: ^Console, path: string) {
+	if con.state != .Shell && con.state != .Editor {
+		return
+	}
+
+	if is_cart(path) {
+		load_rom(con, keep_dropped(path))
+		status_from_shell(con)
+		return
+	}
+
 	#partial switch con.state {
 	case .Shell:
 		import_sample(con, path, "")

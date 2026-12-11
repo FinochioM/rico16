@@ -15,6 +15,7 @@ HELP := [?]string {
 	"save [name]: save the cart as .r16 or .r16.png with label",
 	"export [name]: make a game for this computer and the web",
 	"import <file> [slot]: put a .wav or .brr sample in sound ram",
+	"download [cart]: get a cart out of the web version",
 	"ls: list carts and folders",
 	"cd [folder]: change folder",
 	"cls: clear the shell/screen",
@@ -67,6 +68,8 @@ run_command :: proc(con: ^Console, line: string) {
 		} else {
 			import_sample(con, arg, args[2] if len(args) > 2 else "")
 		}
+	case "download":
+		download_cart(con, arg)
 	case:
 		shell_print(sh, fmt.tprintf("unknown command: %s", args[0]), BAD)
 	}
@@ -254,6 +257,6 @@ change_dir :: proc(con: ^Console, dir: string) {
 			return
 		}
 	}
-	
+
 	shell_print(&con.shell, dir_get())
 }
