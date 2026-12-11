@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RICO-16</title>
+<link rel="icon" href="icon.png">
+<style>
+	html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+	canvas { display: block; width: 100%; height: 100%; outline: none; image-rendering: pixelated; }
+	#start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #888; font: 14px monospace; }
+	#msg { position: absolute; top: 45%; width: 100%; text-align: center; color: #888; font: 14px monospace; }
+</style>
+</head>
+<body>
+<div id="msg"></div>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="start">click to start</div>
+<script>
+	const msg = document.getElementById("msg");
+	const canvas = document.getElementById("canvas");
+	const start = document.getElementById("start");
+	const BLOCKED = "sropfgdhlnujkbe";
+	let dirty = false;
+
+	canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+	window.addEventListener("keydown", e => {
+		if (/^F([1-9]|1[0-2])$/.test(e.key)) {
+			e.preventDefault();
+		}
+		if ((e.ctrlKey || e.metaKey) && BLOCKED.includes(e.key.toLowerCase())) {
+			e.preventDefault();
+		}
+		dirty = true;
+	}, true);
+
+	window.addEventListener("mouseup", () => { dirty = true; }, true);
+
+	const save = () => {
+		if (!dirty || !Module.FS) {
+			return;
+		}
+		dirty = false;
+		Module.FS.syncfs(false, err => { if (err) console.log(err); });
+	};
+
+	setInterval(save, 2000);
+	window.addEventListener("pagehide", save);
+	document.addEventListener("visibilitychange", save);
+
+	var Module = {
+		canvas: canvas,
+
+		instantiateWasm: (imports, done) => {
+			const bytes = (ptr, len) => Module.HEAPU8.subarray(ptr, ptr + len);
+			imports.odin_env = {
+				sin: Math.sin,
+				cos: Math.cos,
+				pow: Math.pow,
+				exp: Math.exp,
+				write: (fd, ptr, len) => console.log(new TextDecoder().decode(bytes(ptr, len))),
+				rand_bytes: (ptr, len) => crypto.getRandomValues(bytes(ptr, len)),
+			};
+			WebAssembly.instantiateStreaming(fetch("rico16.wasm"), imports).then(r => done(r.instance));
+			return {};
+		},
+
+		onRuntimeInitialized: () => {
+			Module.FS.mkdir("/carts");
+			Module.FS.mount(Module.IDBFS, {}, "/carts");
+			Module.FS.syncfs(true, () => {
+				const ok = Module._web_start();
+				msg.textContent = ok ? "" : "can't start RICO-16";
+				canvas.focus();
+			});
+		},
+	};
+
+	start.addEventListener("click", () => {
+		start.remove();
+		msg.textContent = "loading...";
+		const script = document.createElement("script");
+		script.src = "rico16.js";
+		document.body.appendChild(script);
+	});
+</script>
+</body>
+</html>
