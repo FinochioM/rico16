@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+export now makes linux, windows and web games from every zip.
+the linux and windows zips only exported for their own os before.
+
 ## 0.4.1
 new look for the sprite editor, buttons and background are sprites now.
 preview window is draggable.

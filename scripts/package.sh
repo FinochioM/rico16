@@ -10,13 +10,11 @@ case "$(uname -s)" in
   *) echo "no release zip for $(uname -s) yet"; exit 1 ;;
 esac
 
-zip_dir() {
-  if [ "$host" = windows ]; then
-    powershell.exe -NoProfile -Command "Compress-Archive -Path '$2' -DestinationPath '$(cygpath -w "$1")' -Force"
-  elif command -v zip >/dev/null; then
-    zip -qry "$1" "$2"
+zip_here() {
+  if command -v zip >/dev/null; then
+    zip -qry "$1" .
   else
-    python3 -m zipfile -c "$1" "$2"
+    python3 -m zipfile -c "$1" *
   fi
 }
 
@@ -28,72 +26,75 @@ if [ "${1:-}" = web ]; then
   rm -f "$out"
   if [ "$host" = windows ]; then
     (cd "$src" && powershell.exe -NoProfile -Command "Compress-Archive -Path '*' -DestinationPath '$(cygpath -w "$out")' -Force")
-  elif command -v zip >/dev/null; then
-    (cd "$src" && zip -qry "$out" .)
   else
-    (cd "$src" && python3 -m zipfile -c "$out" *)
+    (cd "$src" && zip_here "$out")
   fi
   echo "made dist/$(basename "$out")"
   exit 0
 fi
 
-if [ "${1:-}" = itch ]; then
-  if [ "$host" != linux ]; then echo "make the itch zip on Linux"; exit 1; fi
-  bash scripts/build.sh release
-  bash scripts/build.sh release windows
-  bash scripts/build_web.sh release
+if [ "$host" != linux ]; then echo "make release zips on Linux"; exit 1; fi
+if ! command -v emcc >/dev/null; then
+  echo "emcc not found, run: source ~/emsdk/emsdk_env.sh"; exit 1
+fi
+
+bash scripts/build.sh release
+bash scripts/build.sh release windows
+bash scripts/build_web.sh release
+
+players() {
+  mkdir -p "$1/export/web" "$1/export/linux" "$1/export/windows"
+  cp build/release/web/* "$1/export/web/"
+  cp build/release/rico16 build/release/libSDL3.so* "$1/export/linux/"
+  cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$1/export/windows/"
+}
+
+check() {
+  for f in export/web/rico16.wasm export/web/index.html export/linux/rico16 export/windows/rico16.exe export/windows/SDL3.dll; do
+    if [ ! -f "$1/$f" ]; then echo "missing $f in $1"; exit 1; fi
+  done
+}
+
+itch() {
   bash scripts/build_web.sh release console
   name="rico16-$version-web"
   dir="dist/$name"
   rm -rf "$dir" "dist/$name.zip"
-  mkdir -p "$dir/export/web" "$dir/export/linux" "$dir/export/windows"
+  mkdir -p "$dir"
   cp build/release/web_console/* "$dir/"
-  cp build/release/web/* "$dir/export/web/"
-  cp build/release/rico16 build/release/libSDL3.so.0 "$dir/export/linux/"
-  cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$dir/export/windows/"
-  if command -v zip >/dev/null; then
-    (cd "$dir" && zip -qry "../$name.zip" .)
-  else
-    (cd "$dir" && python3 -m zipfile -c "../$name.zip" *)
-  fi
+  players "$dir"
+  check "$dir"
+  (cd "$dir" && zip_here "../$name.zip")
   echo "made dist/$name.zip"
-  exit 0
-fi
+}
 
 package() {
   os="$1"
-  if [ "$os" = "$host" ]; then
-    bash scripts/build.sh release
-    bin=build/release
-  elif [ "$os" = windows ]; then
-    bash scripts/build.sh release windows
-    bin=build/release-windows
-  else
-    echo "can't build for $os on $host"; exit 1
-  fi
-
   name="rico16-$version-$os"
   dir="dist/$name"
   rm -rf "$dir" "dist/$name.zip"
   mkdir -p "$dir/carts"
 
   if [ "$os" = linux ]; then
-    cp "$bin/rico16" "$bin"/libSDL3.so* scripts/install_linux.sh "$dir/"
+    cp build/release/rico16 build/release/libSDL3.so* scripts/install_linux.sh "$dir/"
     if [ -f assets/icon/icon_256.png ]; then cp assets/icon/icon_256.png "$dir/"; fi
   else
-    cp "$bin/rico16.exe" "$bin/SDL3.dll" "$bin/lua54.dll" "$dir/"
+    cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$dir/"
   fi
 
+  players "$dir"
+  check "$dir"
   cp carts/*.r16 "$dir/carts/"
   sed "s/{{version}}/$version/" scripts/readme.txt > "$dir/README.txt"
   cp LICENSE "$dir/LICENSE.txt"
 
-  (cd dist && zip_dir "$name.zip" "$name")
+  (cd dist && if command -v zip >/dev/null; then zip -qry "$name.zip" "$name"; else python3 -m zipfile -c "$name.zip" "$name"; fi)
   echo "made dist/$name.zip"
 }
 
 case "${1:-}" in
-  "") if [ "$host" = linux ]; then package linux; package windows; else package windows; fi ;;
+  "") package linux; package windows; itch ;;
   linux|windows) package "$1" ;;
+  itch) itch ;;
   *) echo "usage: bash scripts/package.sh [linux|windows|itch|web <name>_export/web]"; exit 1 ;;
 esac

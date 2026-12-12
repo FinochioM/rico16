@@ -14,7 +14,7 @@ shell and the editors. Type help in the shell to see the commands.
   run                   run it (esc stops it, even if it's stuck)
   save mygame           save as mygame.r16
   save mygame.r16.png   save as a png with a label
-  export mygame         make a standalone game for this computer
+  export mygame         make the game for linux, windows and web
 
 KEYS
   esc                   shell / editors
