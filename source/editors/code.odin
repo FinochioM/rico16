@@ -21,6 +21,12 @@ KEYWORDS := [?]string {
 	"repeat", "return", "then", "true", "until", "while",
 }
 
+FENNEL_KEYWORDS := [?]string {
+	"and", "case", "do", "each", "false", "fn", "for", "global", "if",
+	"lambda", "let", "local", "match", "nil", "not", "or", "set", "true",
+	"tset", "values", "var", "when", "while",
+}
+
 MOVE_KEYS :: platform.Keys{.Left, .Right, .Up, .Down, .Home, .End, .Page_Up, .Page_Down}
 EDIT_KEYS :: platform.Keys{.Enter, .Tab, .Backspace, .Delete}
 
@@ -441,6 +447,7 @@ code_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
 	rows := code_rows(mem)
 	lo, hi, selected := selection(ce)
+	fennel := is_fennel(string(ce.text[:]))
 
 	for i in 0..<rows {
 		l := ce.top + i
@@ -462,7 +469,11 @@ code_draw :: proc(ed: ^Editors) {
 			rico.rectfill(mem, x0, y, x1, y + rico.LINE_HEIGHT - 1, SELECTION)
 		}
 
-		draw_code_line(mem, string(ce.text[start:end]), MARGIN - ce.left, y)
+		if fennel {
+			draw_fennel_line(mem, string(ce.text[start:end]), MARGIN - ce.left, y)
+		} else {
+			draw_code_line(mem, string(ce.text[start:end]), MARGIN - ce.left, y)
+		}
 	}
 
 	cl := line_of(ce, ce.cursor)
@@ -525,6 +536,82 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 				j += 1
 			}
 			if slice.contains(KEYWORDS[:], s[i:j]) {
+				col = KEYWORD
+			}
+		}
+
+		for b in transmute([]u8)s[i:j] {
+			if b != ' ' && b != '\t' {
+				rico.glyph(mem, rune(b), cx, y, col)
+			}
+			cx += char_w(mem, b)
+		}
+
+		i = j
+	}
+}
+
+@(private)
+is_fennel :: proc(src: string) -> bool {
+	for i in 0..<len(src) {
+		switch src[i] {
+		case ' ', '\t', '\r', '\n':
+		case ';', '(':
+			return true
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+@(private)
+is_fennel_break :: proc(ch: u8) -> bool {
+	switch ch {
+	case ' ', '\t', '(', ')', '[', ']', '{', '}', '"', ';':
+		return true
+	}
+	return false
+}
+
+@(private)
+draw_fennel_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
+	cx := x
+	i := 0
+
+	for i < len(s) {
+		ch := s[i]
+		j := i + 1
+		col: u8 = CODE_TEXT
+
+		switch {
+		case ch == ';':
+			j = len(s)
+			col = COMMENT
+		case ch == '"':
+			for j < len(s) && s[j] != '"' {
+				if s[j] == '\\' {
+					j += 1
+				}
+				j += 1
+			}
+			j = min(j + 1, len(s))
+			col = STRING
+		case is_digit(ch):
+			for j < len(s) && !is_fennel_break(s[j]) {
+				j += 1
+			}
+			col = NUMBER
+		case ch == ':':
+			for j < len(s) && !is_fennel_break(s[j]) {
+				j += 1
+			}
+			col = STRING
+		case !is_fennel_break(ch):
+			for j < len(s) && !is_fennel_break(s[j]) {
+				j += 1
+			}
+			if slice.contains(FENNEL_KEYWORDS[:], s[i:j]) {
 				col = KEYWORD
 			}
 		}

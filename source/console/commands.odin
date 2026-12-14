@@ -9,7 +9,7 @@ import "rico16:rico"
 
 HELP := [?]string {
 	"new: start an empty cart",
-	"load <cart>: load a .r16, .r16.png or .lua cart",
+	"load <cart>: load a .r16, .r16.png, .lua or .fnl cart",
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
 	"save [name]: save the cart as .r16 or .r16.png with label",
@@ -80,7 +80,7 @@ find_cart :: proc(name: string) -> string {
 		return name
 	}
 
-	for ext in ([]string{".r16", ".r16.png", ".lua"}) {
+	for ext in ([]string{".r16", ".r16.png", ".lua", ".fnl"}) {
 		p := strings.concatenate({name, ext}, context.temp_allocator)
 		if file_exists(p) {
 			return p
@@ -193,6 +193,8 @@ save_rom :: proc(con: ^Console, name: string) {
 		target = strings.concatenate({strings.trim_suffix(target, ".png"), ".r16.png"}, context.temp_allocator)
 	case strings.has_suffix(target, ".lua"):
 		target = strings.concatenate({strings.trim_suffix(target, ".lua"), ".r16"}, context.temp_allocator)
+	case strings.has_suffix(target, ".fnl"):
+		target = strings.concatenate({strings.trim_suffix(target, ".fnl"), ".r16"}, context.temp_allocator)
 	case !strings.has_suffix(target, ".r16"):
 		target = strings.concatenate({target, ".r16"}, context.temp_allocator)
 	}
@@ -244,7 +246,7 @@ list_dir :: proc(con: ^Console) {
 
 		if fi.is_dir {
 			shell_print(&con.shell, strings.concatenate({fi.name, "/"}, context.temp_allocator), PROMPT)
-		} else if strings.has_suffix(fi.name, ".r16") || strings.has_suffix(fi.name, ".r16.png") || strings.has_suffix(fi.name, ".lua") {
+		} else if strings.has_suffix(fi.name, ".r16") || strings.has_suffix(fi.name, ".r16.png") || strings.has_suffix(fi.name, ".lua") || strings.has_suffix(fi.name, ".fnl") {
 			shell_print(&con.shell, fi.name, BRIGHT)
 		}
 	}

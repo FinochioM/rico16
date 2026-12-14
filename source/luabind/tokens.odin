@@ -1,6 +1,10 @@
 package luabind
 
 count_tokens :: proc(src: string) -> int {
+	if is_fennel(src) {
+		return count_fennel_tokens(src)
+	}
+
 	n := 0
 	i := 0
 

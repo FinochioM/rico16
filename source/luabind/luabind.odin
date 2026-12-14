@@ -31,6 +31,16 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 		return false
 	}
 
+	code := source
+	if is_fennel(string(source)) {
+		lua_src, err := compile_fennel(string(source), context.temp_allocator)
+		if err != "" {
+			cart.err = strings.clone(err)
+			return false
+		}
+		code = transmute([]byte)lua_src
+	}
+
 	cart.L = lua.L_newstate()
 	open_libs(cart.L)
 	register_api(cart.L, mem)
@@ -44,7 +54,7 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 	cname := strings.clone_to_cstring(strings.concatenate({"@", name},
 		context.temp_allocator), context.temp_allocator)
 
-	if lua.L_loadbuffer(cart.L, raw_data(source), c.size_t(len(source)), cname) != .OK {
+	if lua.L_loadbuffer(cart.L, raw_data(code), c.size_t(len(code)), cname) != .OK {
 		set_error(cart)
 		return false
 	}
