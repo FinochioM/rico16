@@ -29,6 +29,7 @@
   <li><a href="#buttons">Button IDs</a></li>
   <li><a href="#hotkeys">Hotkeys</a></li>
   <li><a href="#editors">Editors</a></li>
+  <li><a href="#good">Good to know</a></li>
   <li><a href="#color">How colour works</a></li>
   <li><a href="#tokens">Tokens</a></li>
   <li><a href="#carts">Cart files</a></li>
@@ -215,7 +216,8 @@ end</pre>
 </table>
 <p>The status bar shows the line and how many tokens you've used.</p>
 <h3>Sprite</h3>
-<p>The bar at the top has the canvas size (16, 32, 64), brush size (1-4), mirror x / y, grid, and flip h, flip v, rotate. Tools are on the left (pen, fill, eraser, select), then the colours, the palette and the r g b of the picked colour. The canvas is in the middle, the preview and the 8 flags on the right, the sheet at the bottom.</p>
+<p>The bar at the top has the canvas size (16, 32, 64), brush size (1-4), mirror x / y, grid, flip h, flip v, rotate, and the preview and flags buttons. Tools are on the left (pen, fill, eraser, select), then the r g b sliders of the picked colour. The canvas is in the middle, the colours, the palette and the page buttons on the right, the sheet at the bottom.</p>
+<p>The preview is a small window inside the canvas that shows the sprite at its real size. Drag it by its title bar, close it with its x or turn it on / off with the preview button. The flags button opens a small window with the 8 flags.</p>
 <p>The canvas can show 1, 2x2 or 4x4 sprites (16, 32 or 64 pixels), so you can draw something big in one go. Everything you do works on the whole block.</p>
 <table>
 <tr><td>left click</td><td>Use the tool</td></tr>
@@ -235,35 +237,63 @@ end</pre>
 <tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd></td><td>Copy, cut, paste. It pastes where the mouse is and colour 0 is see-through. With nothing selected it copies the whole canvas with the palettes</td></tr>
 <tr><td><kbd>delete</kbd></td><td>Clear the selection, or the whole canvas</td></tr>
 <tr><td><code>pal - +</code></td><td>Change the palette of the sprites on the canvas</td></tr>
-<tr><td><code>r g b &lt; &gt;</code></td><td>Change the picked colour in that palette, 0-31 per channel (<kbd>shift</kbd>: 4 at a time)</td></tr>
-<tr><td>flags 0-7</td><td>Turn a flag on / off for the sprites on the canvas, read them with <code>fget</code></td></tr>
+<tr><td>r g b sliders</td><td>Change the picked colour in that palette, 0-31 per channel. Drag them, or use the wheel for 1 at a time. The status bar shows the values</td></tr>
+<tr><td>flags window</td><td>Turn a flag (0-7) on / off for the sprites on the canvas, read them with <code>fget</code>. Click outside it to close it</td></tr>
 <tr><td>sheet</td><td>Click a sprite, or drag to pick a 2x2 / 4x4 block. Wheel or the page buttons change the page (64 sprites each)</td></tr>
 </table>
 <h3>Map</h3>
 <table>
-<tr><td>left click</td><td>Put the selected sprite (or the whole block you picked)</td></tr>
+<tr><td>left click</td><td>Use the tool: pen puts the selected sprite (or the whole block you picked), fill fills the area, eraser clears tiles</td></tr>
 <tr><td>right click</td><td>Pick the sprite under the mouse</td></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Pen, fill, eraser</td></tr>
 <tr><td>arrows, middle drag</td><td>Scroll</td></tr>
-<tr><td>layer 0-3</td><td>Pick the layer you're editing (the ones below are drawn too)</td></tr>
+<tr><td>wheel on the map</td><td>Zoom out / in (16, 8 or 4 pixels per tile)</td></tr>
+<tr><td>layer 0-3</td><td>Pick the layer you're editing. All 4 layers are drawn</td></tr>
+<tr><td>solo, <kbd>s</kbd></td><td>Only show the layer you're editing</td></tr>
+<tr><td>grid, <kbd>g</kbd></td><td>Dots on the tile corners on / off</td></tr>
+<tr><td>sheet</td><td>Shows 3 rows, the wheel scrolls it one row at a time</td></tr>
 </table>
+<p>Tile 0 is the empty tile, so pick a sprite in the sheet before you paint.</p>
 <h3>Sfx</h3>
 <p>Every sfx is 32 steps with 4 rows: volume, arp (semitones up), pitch (fine) and src (which sample slot, or noise). Each row has its own loop. Speed sets how many frames a step lasts.</p>
 <table>
 <tr><td>left click / drag</td><td>Draw the rows, pick an sfx or a sample slot</td></tr>
 <tr><td><kbd>z s x d c v</kbd>... / <kbd>q 2 w 3 e</kbd>...</td><td>Play notes (two octaves), the note you play becomes the base note</td></tr>
 <tr><td><kbd>shift+z</kbd> / <kbd>shift+x</kbd></td><td>Octave down / up</td></tr>
-<tr><td><kbd>space</kbd></td><td>Play the sfx</td></tr>
-<tr><td><kbd>left</kbd> / <kbd>right</kbd></td><td>Previous / next sfx</td></tr>
+<tr><td><kbd>space</kbd>, play / stop</td><td>Play the sfx, stop it</td></tr>
+<tr><td><kbd>left</kbd> / <kbd>right</kbd>, the arrows at the top</td><td>Previous / next sfx</td></tr>
+<tr><td>vol / src</td><td>Which row the big grid edits: volume, or src (which sample slot plays on each step)</td></tr>
+<tr><td>down, x16</td><td>The arp goes down instead of up, the pitch row moves in big steps</td></tr>
 <tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd>, <kbd>delete</kbd></td><td>Copy, cut, paste, clear an sfx</td></tr>
 <tr><td>sq saw tri sin</td><td>Make a 32-sample wave in the slot, then draw it with the mouse</td></tr>
 <tr><td>root, loop</td><td>The slot's root note, and whether the sample loops (click the sample to set the loop point)</td></tr>
 <tr><td>env / echo</td><td>ADSR envelope of the sfx, or the cart's echo (dly, fb, vol, fir)</td></tr>
 <tr><td>pan, nz, echo</td><td>Pan of the sfx, noise rate, and whether it goes through the echo</td></tr>
+<tr><td>sliders</td><td>Speed, loops, pan, nz, envelope and echo values are sliders: drag them or use the wheel. The status bar shows the value</td></tr>
 </table>
 <p>Drop a <code>.wav</code> or <code>.brr</code> file on the window to put it in the current slot. The bar at the top right of the sample panel is sound RAM: samples from the left, echo from the right.</p>
 
+<h2 id="good">Good to know</h2>
+<p>Things that work a bit differently than you might expect.</p>
+<h3>Sound</h3>
+<ul>
+<li>When an sfx reaches its last step it keeps playing that step's volume. A looped sample or wave rings forever, until <code>sfx(-1)</code>. Put the last volume step at 0 and it stops by itself.</li>
+<li>The echo only applies to sfx that have their echo switch on. The rest play dry.</li>
+<li>Samples and echo share the 64 KB of sound RAM. Samples come first, so the echo delay can only grow into what's free: <code>echo()</code> returns the delay you actually got.</li>
+</ul>
+<h3>Sprites and maps</h3>
+<ul>
+<li>Flags and map tiles point at sprite numbers. If you move a drawing to another spot in the sheet, its flags stay on the old number and the tiles already on the map still show the old number.</li>
+<li><code>map(layer, x, y)</code> repeats the layer past its size, so it always fills the screen. Use <code>mapsize</code> to make a layer smaller.</li>
+<li>Tile 0 is the empty tile and colour 0 is transparent, in the editors and in your game.</li>
+</ul>
+<h3>Running a cart</h3>
+<ul>
+<li>Every <code>run</code> starts from what's in the editors. <code>mset</code>, <code>sset</code>, <code>fset</code> or <code>palset</code> while the game runs change only the running copy: your map, sprites and palettes in the editors stay as they were.</li>
+</ul>
+
 <h2 id="color">How colour works</h2>
-<p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code> or the r g b buttons in the sprite editor. Colours are 15-bit like on a 16-bit console: 0-31 for red, green and blue, 32,768 in total. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
+<p>There are 16 palettes of 16 colours. They all start as the RICO palette, change them with <code>palset</code> or the r g b sliders in the sprite editor. Colours are 15-bit like on a 16-bit console: 0-31 for red, green and blue, 32,768 in total. Each sprite has a palette number (<code>sprpal</code>, or the pal buttons in the sprite editor), so the same 16 colour indices can look different on different sprites, like on the SNES.</p>
 <p>Shapes, text and <code>cls</code> always use palette 0. Colour 0 is transparent for sprites and maps unless you change it with <code>palt</code>.</p>
 <table>
 <tr><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th><th>#</th><th>RGB</th></tr>
