@@ -1,4 +1,6 @@
 # Changelog
+## 0.4.3
+new layout for sfx editor with sprites, following style of sprite and map editors.
 
 ## 0.4.2
 export now makes linux, windows and web games from every zip.

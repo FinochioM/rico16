@@ -44,20 +44,28 @@ OCTAVE_W :: 28
 BLACK_H :: 12
 OCTAVES :: 8
 
-SELECTOR :: Rect{5, 12, 78, 31}
-SFX_CELLS :: Rect{9, 23, 69, 15}
-SPEED_BAR :: Rect{57, 14, 23, 5}
+SELECTOR :: Rect{3, 24, 80, 17}
+SFX_CELLS :: Rect{8, 25, 69, 15}
+SFX_PREV :: Rect{2, 9, 11, 12}
+SFX_NEXT :: Rect{29, 9, 11, 12}
+SPEED_SLIDER :: Rect{44, 11, 40, 7}
+SFX_PLAY :: Rect{92, 9, 11, 12}
+SFX_STOP :: Rect{104, 9, 11, 12}
+VOL_TAB :: Rect{120, 9, 11, 12}
+SRC_TAB :: Rect{132, 9, 11, 12}
+ECHO_SWITCH :: Rect{148, 9, 11, 12}
+DOWN_SWITCH :: Rect{164, 9, 11, 12}
+COARSE_SWITCH :: Rect{176, 9, 11, 12}
 PIANO :: Rect{16, 192, OCTAVES * OCTAVE_W, 20}
-ECHO_SWITCH :: Rect{90, 41, 18, rico.LINE_HEIGHT}
 
 canvas_rect :: proc(c: Canvas) -> Rect {
 	switch c {
 	case .Main:
-		return {87, 12, STRIP + GRID_W, 67}
+		return {87, 23, STRIP + GRID_W, 65}
 	case .Arp:
-		return {87, 84, STRIP + GRID_W, 49}
+		return {87, 91, STRIP + GRID_W, 49}
 	case .Pitch:
-		return {87, 138, STRIP + GRID_W, 49}
+		return {87, 142, STRIP + GRID_W, 49}
 	}
 
 	return {}
@@ -104,19 +112,13 @@ grid_cell :: proc(ed: ^Editors, g: Rect, pitch, count: int) -> (step, level: int
 	return
 }
 
-label_rect :: proc(c: Canvas, i: int) -> Rect {
-	cr := canvas_rect(c)
-	return {cr.x + 3 + i * 16, cr.y + 2, 14, rico.LINE_HEIGHT}
-}
-
-switch_rect :: proc(c: Canvas) -> Rect {
-	cr := canvas_rect(c)
-	return {cr.x + 3, cr.y + 11, 18, rico.LINE_HEIGHT}
-}
-
 loop_rect :: proc(c: Canvas, i: int) -> Rect {
 	cr := canvas_rect(c)
-	return {cr.x + 3 + i % 2 * 18, cr.y + cr.h - 20 + i / 2 * 9, 5, rico.LINE_HEIGHT}
+	return {cr.x + 2, cr.y + cr.h - 20 + i * 10, 32, 7}
+}
+
+loop_slider :: proc(c: Canvas, i: int) -> int {
+	return 10 + int(c) * 2 + i
 }
 
 row_offset :: proc(r: Sfx_Row) -> int {
@@ -234,12 +236,15 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 
 	art_keys(ed, u, input)
 
-	if clicked(ed, .Left) || input.shortcut != 0 || k != {} {
+	if clicked(ed, .Left) || input.shortcut != 0 || k != {} || m.wheel != 0 {
 		art_begin(u)
 	}
+	if .Left not_in m.buttons {
+		ed.slider_on = false
+	}
 
-	if .Left in k {ed.sfx = (ed.sfx + rico.MAX_SFX - 1) % rico.MAX_SFX}
-	if .Right in k {ed.sfx = (ed.sfx + 1) % rico.MAX_SFX}
+	if .Left in k || pressed_on(ed, SFX_PREV) {ed.sfx = (ed.sfx + rico.MAX_SFX - 1) % rico.MAX_SFX}
+	if .Right in k || pressed_on(ed, SFX_NEXT) {ed.sfx = (ed.sfx + 1) % rico.MAX_SFX}
 
 	for i in 0..<rico.MAX_SFX {
 		if pressed_on(ed, cell_rect(i)) {
@@ -284,23 +289,29 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 		}
 	}
 
-	if .Left in m.buttons && inside(ed, SPEED_BAR) {
-		v := clamp((m.x - SPEED_BAR.x) / 3 + 1, 1, rico.MAX_SPEED)
+	if v, ok := slide(ed, 0, SPEED_SLIDER, int(s.speed), 1, rico.MAX_SPEED, 1); ok {
 		sfx_set(ed, int(offset_of(rico.Sfx, speed)), v)
 	}
 
 	samples_update(ed)
 
-	if pressed_on(ed, label_rect(.Main, 0)) {
+	if pressed_on(ed, SFX_PLAY) {
+		sfx_preview(ed, int(s.note))
+	}
+	if pressed_on(ed, SFX_STOP) {
+		rico.sfx_stop(ed.mem, 0)
+		ed.playing = false
+	}
+	if pressed_on(ed, VOL_TAB) {
 		ed.sfx_row = .Vol
 	}
-	if pressed_on(ed, label_rect(.Main, 1)) {
+	if pressed_on(ed, SRC_TAB) {
 		ed.sfx_row = .Source
 	}
-	if pressed_on(ed, switch_rect(.Arp)) {
+	if pressed_on(ed, DOWN_SWITCH) {
 		sfx_set(ed, int(offset_of(rico.Sfx, arp_down)), 0 if s.arp_down else 1)
 	}
-	if pressed_on(ed, switch_rect(.Pitch)) {
+	if pressed_on(ed, COARSE_SWITCH) {
 		sfx_set(ed, int(offset_of(rico.Sfx, coarse)), 0 if s.coarse else 1)
 	}
 
@@ -323,17 +334,11 @@ sfx_update :: proc(ed: ^Editors, input: Input) {
 		start := int(loop.start)
 		size := int(loop.size)
 
-		if pressed_on(ed, loop_rect(c, 0)) {
-			start = max(start - 1, 0)
+		if v, ok := slide(ed, loop_slider(c, 0), loop_rect(c, 0), start, 0, rico.SFX_STEPS - 1, 1); ok {
+			start = v
 		}
-		if pressed_on(ed, loop_rect(c, 1)) {
-			start = min(start + 1, rico.SFX_STEPS - 1)
-		}
-		if pressed_on(ed, loop_rect(c, 2)) {
-			size = max(size - 1, 0)
-		}
-		if pressed_on(ed, loop_rect(c, 3)) {
-			size += 1
+		if v, ok := slide(ed, loop_slider(c, 1), loop_rect(c, 1), size, 0, rico.SFX_STEPS, 1); ok {
+			size = v
 		}
 
 		sfx_set(ed, at, start)
@@ -350,26 +355,19 @@ sfx_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
 	s := &ed.rom.sfx[ed.sfx]
 
+	inset(ed, OPTIONS)
 	inset(ed, SELECTOR)
-	rico.print(mem, "idx", SELECTOR.x + 3, SELECTOR.y + 2, DIM)
-	rico.print(mem, fmt.tprintf("%02d", ed.sfx), SELECTOR.x + 19, SELECTOR.y + 2, ON)
-	rico.print(mem, "spd", SELECTOR.x + 36, SELECTOR.y + 2, DIM)
-
-	if inside(ed, SPEED_BAR) {
-		ed.pointer = .Hand
-	}
-
-	for i in 0..<rico.MAX_SPEED {
-		x := SPEED_BAR.x + i * 3
-		col: u8 = LED_OFF
-		if inside(ed, {x, SPEED_BAR.y, 3, SPEED_BAR.h}) {
-			col = DIM
-		}
-		if i < int(s.speed) {
-			col = ON
-		}
-		rico.rectfill(mem, x, SPEED_BAR.y, x + 1, SPEED_BAR.y + SPEED_BAR.h - 1, col)
-	}
+	icon_button(ed, SFX_PREV, "<", false, int(Icon.Arrow_Left))
+	rico.print(mem, fmt.tprintf("%02d", ed.sfx), SFX_PREV.x + 15, SFX_PREV.y + 3, ON)
+	icon_button(ed, SFX_NEXT, ">", false, int(Icon.Arrow_Right))
+	draw_slider(ed, 0, SPEED_SLIDER, int(s.speed), 1, rico.MAX_SPEED)
+	icon_button(ed, SFX_PLAY, "p", ed.playing, int(Icon.Play))
+	icon_button(ed, SFX_STOP, "x", false, int(Icon.Stop))
+	icon_button(ed, VOL_TAB, "v", ed.sfx_row == .Vol, int(Icon.Vol))
+	icon_button(ed, SRC_TAB, "s", ed.sfx_row == .Source, int(Icon.Src))
+	icon_button(ed, ECHO_SWITCH, "e", s.echo, int(Icon.Echo))
+	icon_button(ed, DOWN_SWITCH, "d", s.arp_down, int(Icon.Arp_Down))
+	icon_button(ed, COARSE_SWITCH, "c", s.coarse, int(Icon.Coarse))
 
 	for i in 0..<rico.MAX_SFX {
 		r := cell_rect(i)
@@ -405,26 +403,13 @@ draw_canvas :: proc(ed: ^Editors, c: Canvas) {
 
 	inset(ed, cr)
 
-	switch c {
-	case .Main:
-		text_button(ed, label_rect(c, 0), "vol", row == .Vol)
-		text_button(ed, label_rect(c, 1), "src", row == .Source)
-		text_button(ed, ECHO_SWITCH, "echo", s.echo)
-	case .Arp:
-		rico.print(mem, "arp", cr.x + 3, cr.y + 2, DIM)
-		text_button(ed, switch_rect(c), "down", s.arp_down)
-	case .Pitch:
-		rico.print(mem, "pitch", cr.x + 3, cr.y + 2, DIM)
-		text_button(ed, switch_rect(c), "x16", s.coarse)
+	if c != .Main && !has(ed, .Layout_Sfx) {
+		rico.print(mem, ROW_NAMES[row], cr.x + 3, cr.y + 2, DIM)
 	}
 
 	loop := s.loops[row]
-	rico.print(mem, "loop", cr.x + 3, cr.y + cr.h - 29, DIM)
-	for i in 0..<4 {
-		text_button(ed, loop_rect(c, i), "<" if i % 2 == 0 else ">", false)
-	}
-	rico.print(mem, fmt.tprintf("%02d", loop.start), cr.x + 10, cr.y + cr.h - 20, TEXT)
-	rico.print(mem, fmt.tprintf("%02d", loop.size), cr.x + 10, cr.y + cr.h - 11, TEXT)
+	draw_slider(ed, loop_slider(c, 0), loop_rect(c, 0), int(loop.start), 0, rico.SFX_STEPS - 1)
+	draw_slider(ed, loop_slider(c, 1), loop_rect(c, 1), int(loop.size), 0, rico.SFX_STEPS)
 
 	lo, count := row_levels(row)
 	g, pitch := grid_rect(c, row)
@@ -544,6 +529,18 @@ sfx_status :: proc(ed: ^Editors) -> string {
 
 	if text, ok := samples_status(ed); ok {
 		return text
+	}
+
+	if slider_held(ed, 0, SPEED_SLIDER) {
+		return fmt.tprintf("spd %d", s.speed)
+	}
+
+	for c in Canvas {
+		row := canvas_row(ed, c)
+		if slider_held(ed, loop_slider(c, 0), loop_rect(c, 0)) || slider_held(ed, loop_slider(c, 1), loop_rect(c, 1)) {
+			loop := s.loops[row]
+			return fmt.tprintf("%s loop %d   size %d", ROW_NAMES[row], loop.start, loop.size)
+		}
 	}
 
 	for c in Canvas {

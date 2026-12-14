@@ -33,10 +33,10 @@ FIELD_NAMES := [Field]string {
 	.Decay = "dec",
 	.Sustain = "sus",
 	.Rate = "rate",
-	.Delay = "dly",
-	.Feedback = "fb",
-	.Volume = "vol",
-	.Fir = "fir",
+	.Delay = "",
+	.Feedback = "",
+	.Volume = "",
+	.Fir = "",
 	.Pan = "pan",
 	.Noise = "nz",
 }
@@ -47,28 +47,31 @@ FIR_NAMES := [rico.Fir]string {
 	.Dark = "dark",
 }
 
-SAMPLE_PANEL :: Rect{5, 48, 78, 93}
-SAMPLE_VIEW :: Rect{9, 59, 64, 32}
-RAM_METER :: Rect{57, 51, 23, 5}
-ROOT_DOWN :: Rect{26, 125, 5, rico.LINE_HEIGHT}
-ROOT_UP :: Rect{44, 125, 5, rico.LINE_HEIGHT}
-LOOP_SWITCH :: Rect{57, 125, 14, rico.LINE_HEIGHT}
-INSTRUMENT :: Rect{5, 146, 78, 41}
-CURVE :: Rect{9, 148, 48, 16}
-ENV_TAB :: Rect{62, 148, 12, rico.LINE_HEIGHT}
-ECHO_TAB :: Rect{62, 157, 16, rico.LINE_HEIGHT}
+SAMPLE_PANEL :: Rect{3, 44, 80, 99}
+SAMPLE_VIEW :: Rect{11, 53, 64, 32}
+RAM_METER :: Rect{51, 48, 23, 4}
+ROOT_DOWN :: Rect{11, 116, 11, 12}
+ROOT_UP :: Rect{40, 116, 11, 12}
+LOOP_SWITCH :: Rect{55, 116, 11, 12}
+INSTRUMENT :: Rect{3, 145, 80, 44}
+CURVE :: Rect{31, 147, 48, 16}
+ENV_TAB :: Rect{5, 147, 11, 12}
+ECHO_TAB :: Rect{17, 147, 11, 12}
 
 slot_rect :: proc(i: int) -> Rect {
-	return {9 + i % 8 * 8, 95 + i / 8 * 7, 7, 6}
+	return {12 + i % 8 * 8, 87 + i / 8 * 7, 7, 6}
 }
 
 shape_rect :: proc(s: Shape) -> Rect {
-	return {9 + int(s) * 16, 133, 15, rico.LINE_HEIGHT}
+	return {11 + int(s) * 12, 129, 11, 12}
 }
 
 field_rect :: proc(f: Field) -> Rect {
-	if f >= .Pan {
-		return {90, 23 + (int(f) - int(Field.Pan)) * 9, 32, rico.LINE_HEIGHT}
+	if f == .Pan {
+		return {89, 33, 32, 7}
+	}
+	if f == .Noise {
+		return {89, 45, 32, 7}
 	}
 
 	i := int(f)
@@ -76,7 +79,11 @@ field_rect :: proc(f: Field) -> Rect {
 		i -= int(Field.Delay)
 	}
 
-	return {8 + i % 2 * 38, 167 + i / 2 * 9, 33, rico.LINE_HEIGHT}
+	return {3 + i % 2 * 42, 170 + i / 2 * 13, 38, 7}
+}
+
+field_slider :: proc(f: Field) -> int {
+	return 20 + int(f)
 }
 
 field_shown :: proc(ed: ^Editors, f: Field) -> bool {
@@ -90,15 +97,6 @@ field_shown :: proc(ed: ^Editors, f: Field) -> bool {
 	}
 
 	return false
-}
-
-arrow_rect :: proc(f: Field, up: bool) -> Rect {
-	r := field_rect(f)
-	if up {
-		return {r.x + r.w - 2, r.y, 5, r.h}
-	}
-
-	return {r.x + r.w - 17, r.y, 5, r.h}
 }
 
 field_offset :: proc(f: Field) -> int {
@@ -337,18 +335,16 @@ samples_update :: proc(ed: ^Editors) {
 		lo, hi, step := field_range(f)
 		v := field_value(ed, f)
 
+		limit := hi
 		if f == .Delay {
-			hi = rico.max_delay(ed.rom)
+			limit = rico.max_delay(ed.rom)
 		}
 
-		if pressed_on(ed, arrow_rect(f, false)) {
-			field_set(ed, f, clamp(v - step, lo, max(hi, v)))
-		}
-		if pressed_on(ed, arrow_rect(f, true)) {
-			if v >= hi && f == .Delay && v < rico.MAX_DELAY {
+		if nv, ok := slide(ed, field_slider(f), field_rect(f), v, lo, hi, step); ok && nv != v {
+			if nv > limit {
 				set_status(ed, "sound ram is full")
 			}
-			field_set(ed, f, clamp(v + step, lo, max(hi, v)))
+			field_set(ed, f, clamp(nv, lo, max(limit, v)))
 		}
 	}
 
@@ -424,11 +420,13 @@ samples_draw :: proc(ed: ^Editors) {
 	slot := current_slot(ed)
 
 	inset(ed, SAMPLE_PANEL)
-	rico.print(mem, "slot", SAMPLE_PANEL.x + 3, SAMPLE_PANEL.y + 2, DIM)
+	if !has(ed, .Layout_Sfx) {
+		rico.print(mem, "slot", SAMPLE_PANEL.x + 1, SAMPLE_PANEL.y + 2, DIM)
+	}
 	if slot < rico.MAX_SLOTS {
-		rico.print(mem, fmt.tprintf("%02d", slot), SAMPLE_PANEL.x + 19, SAMPLE_PANEL.y + 2, ON)
+		rico.print(mem, fmt.tprintf("%02d", slot), 13, 46, ON)
 	} else {
-		rico.print(mem, "nz", SAMPLE_PANEL.x + 19, SAMPLE_PANEL.y + 2, ON)
+		rico.print(mem, "nz", 13, 46, ON)
 	}
 
 	draw_meter(ed)
@@ -463,16 +461,7 @@ samples_draw :: proc(ed: ^Editors) {
 	}
 
 	for shape in Shape {
-		r := shape_rect(shape)
-		if cell(ed, .Shapes, int(shape), 1 if inside(ed, r) else 0, r) {
-			if inside(ed, r) {
-				ed.pointer = .Hand
-			}
-			continue
-		}
-
-		tw := rico.text_width(mem, SHAPE_NAMES[shape])
-		text_button(ed, {r.x + (r.w - tw) / 2, r.y, tw, r.h}, SHAPE_NAMES[shape], false)
+		icon_button(ed, shape_rect(shape), SHAPE_NAMES[shape], false, int(Icon.Square) + int(shape))
 	}
 
 	if slot >= rico.MAX_SLOTS {
@@ -495,11 +484,10 @@ draw_slot :: proc(ed: ^Editors, slot: int) {
 	looped := ed.rom.sound_ram[start + size - rico.BRR_BLOCK] & 2 != 0
 	colors := LED_COLORS[.Source]
 
-	rico.print(mem, "root", v.x, ROOT_DOWN.y, DIM)
-	text_button(ed, ROOT_DOWN, "<", false)
-	text_button(ed, ROOT_UP, ">", false)
-	rico.print(mem, note_name(int(sl.root)), ROOT_DOWN.x + 5, ROOT_DOWN.y, TEXT)
-	text_button(ed, LOOP_SWITCH, "loop", looped)
+	icon_button(ed, ROOT_DOWN, "<", false, int(Icon.Arrow_Left))
+	icon_button(ed, ROOT_UP, ">", false, int(Icon.Arrow_Right))
+	rico.print(mem, note_name(int(sl.root)), ROOT_DOWN.x + 14, ROOT_DOWN.y + 3, TEXT)
+	icon_button(ed, LOOP_SWITCH, "l", looped, int(Icon.Sample_Loop))
 
 	if is_wave(ed.rom, slot) {
 		levels := wave_levels(ed.rom, slot)
@@ -577,8 +565,8 @@ draw_instrument :: proc(ed: ^Editors) {
 	inset(ed, INSTRUMENT)
 	rico.rect(mem, c.x - 1, c.y - 1, c.x + c.w, c.y + c.h, LED_OFF)
 
-	text_button(ed, ENV_TAB, "env", !ed.echo_page)
-	text_button(ed, ECHO_TAB, "echo", ed.echo_page)
+	icon_button(ed, ENV_TAB, "a", !ed.echo_page, int(Icon.Env))
+	icon_button(ed, ECHO_TAB, "e", ed.echo_page, int(Icon.Echo))
 
 	if ed.echo_page {
 		draw_echo_curve(ed)
@@ -592,13 +580,12 @@ draw_instrument :: proc(ed: ^Editors) {
 		}
 
 		r := field_rect(f)
-		up := arrow_rect(f, true)
-		value := fmt.tprintf("%d", field_value(ed, f))
-
-		rico.print(mem, FIELD_NAMES[f], r.x, r.y, DIM)
-		text_button(ed, arrow_rect(f, false), "<", false)
-		text_button(ed, up, ">", false)
-		rico.print(mem, value, up.x - 2 - rico.text_width(mem, value), r.y, TEXT)
+		lo, hi, _ := field_range(f)
+		echo := f >= .Delay && f <= .Fir
+		if echo || !has(ed, .Layout_Sfx) {
+			rico.print(mem, FIELD_NAMES[f], r.x + 1, r.y - 7, DIM)
+		}
+		draw_slider(ed, field_slider(f), r, field_value(ed, f), lo, hi)
 	}
 }
 
@@ -694,7 +681,7 @@ samples_status :: proc(ed: ^Editors) -> (string, bool) {
 	}
 
 	for f in Field {
-		if !field_shown(ed, f) || !inside(ed, field_rect(f)) {
+		if !field_shown(ed, f) || !slider_held(ed, field_slider(f), field_rect(f)) {
 			continue
 		}
 

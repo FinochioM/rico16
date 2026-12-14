@@ -13,6 +13,7 @@ PAGES :: rico.MAX_SPRITES / PAGE_SPRITES
 PAGE_ROWS :: PAGE_SPRITES / rico.SHEET_COLS
 SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 PAGE_LABELS := [PAGES]string{"1", "2", "3", "4", "5", "6", "7", "8"}
+SLIDE_PAD :: 2
 
 page_rect :: proc(ed: ^Editors, i: int) -> Rect {
 	if ed.tab == .Sprite {
@@ -327,4 +328,54 @@ icon_button :: proc(ed: ^Editors, r: Rect, label: string, on: bool, i := -1, bas
 
 	tw := rico.text_width(mem, label)
 	rico.print(mem, label, r.x + (r.w - tw) / 2, r.y + (r.h - rico.LINE_HEIGHT) / 2 + 1, BG if on else TEXT)
+}
+
+@(private)
+slider_value :: proc(ed: ^Editors, r: Rect, lo, hi, step: int) -> int {
+	track := r.w - 2 * SLIDE_PAD - 1
+	t := clamp(ed.mouse.x - r.x - SLIDE_PAD, 0, track)
+	n := (hi - lo) / step
+	return lo + (t * n + track / 2) / track * step
+}
+
+@(private)
+slide :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi, step: int) -> (int, bool) {
+	if pressed_on(ed, r) {
+		ed.slider = id
+		ed.slider_on = true
+	}
+	if ed.slider_on && ed.slider == id {
+		return slider_value(ed, r, lo, hi, step), true
+	}
+	if ed.mouse.wheel != 0 && inside(ed, r) {
+		return clamp(v + ed.mouse.wheel * step, lo, hi), true
+	}
+
+	return v, false
+}
+
+@(private)
+draw_slider :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi: int) {
+	mem := ed.mem
+	track := r.w - 2 * SLIDE_PAD - 1
+	if !has(ed, LAYOUTS[ed.tab]) {
+		rico.line(mem, r.x + SLIDE_PAD, r.y + r.h / 2, r.x + SLIDE_PAD + track, r.y + r.h / 2, DIM)
+	}
+	if inside(ed, r) {
+		ed.pointer = .Hand
+	}
+
+	kx := r.x + SLIDE_PAD + (clamp(v, lo, hi) - lo) * track / max(hi - lo, 1) - 1
+	dragging := ed.slider_on && ed.slider == id
+	if has(ed, .Knob) {
+		kw := cell_size(ed, .Knob).x
+		rico.blit(mem, ed.skin[.Knob], kx, r.y, kw if dragging else 0, 0, kw, r.h)
+	} else {
+		rico.rectfill(mem, kx, r.y, kx + 2, r.y + r.h - 1, ACCENT if dragging else BRIGHT)
+	}
+}
+
+@(private)
+slider_held :: proc(ed: ^Editors, id: int, r: Rect) -> bool {
+	return inside(ed, r) || (ed.slider_on && ed.slider == id)
 }

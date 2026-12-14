@@ -24,7 +24,7 @@ GRID := [Part][2]int {
 	.Statusbar = {1, 1},
 	.Tabs = {5, 2},
 	.Button = {1, 3},
-	.Icons = {50, 2},
+	.Icons = {61, 2},
 	.Piano = {1, 2},
 	.Rows = {4, 2},
 	.Sfx_Icons = {8, 2},
@@ -51,6 +51,7 @@ Icon :: enum u8 {
 	Flip_H, Flip_V, Rotate, Flag_0, Flag_1, Flag_2, Flag_3, Flag_4, Flag_5, Flag_6, Flag_7,
 	Layer_0, Layer_1, Layer_2, Layer_3, Solo, Preview, Flags, Arrow_Left, Arrow_Right,
 	Page_1, Page_2, Page_3, Page_4, Page_5, Page_6, Page_7, Page_8, Close,
+	Vol, Src, Echo, Arp_Down, Coarse, Sample_Loop, Env, Square, Saw, Triangle, Sine,
 }
 
 Tool_Icon :: enum u8 {
@@ -156,6 +157,11 @@ has :: proc(ed: ^Editors, p: Part) -> bool {
 cell_size :: proc(ed: ^Editors, p: Part) -> [2]int {
 	img := ed.skin[p]
 	g := GRID[p]
+	if p == .Icons {
+		s := img.h / g.y
+		return {s, s}
+	}
+
 	return {img.w / g.x, img.h / g.y}
 }
 
@@ -197,6 +203,10 @@ cell :: proc(ed: ^Editors, p: Part, i, row: int, r: Rect) -> bool {
 	}
 
     c := cell_size(ed, p)
+
+	if (i + 1) * c.x > ed.skin[p].w {
+		return false
+	}
 
 	if cell_empty(ed.skin[p], i * c.x, row * c.y, c.x, c.y) {
 		return false
