@@ -46,6 +46,12 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"echo", l_echo},
 		{"fget", l_fget},
 		{"fset", l_fset},
+		{"t", l_time},
+		{"time", l_time},
+		{"clip", l_clip},
+		{"stat", l_stat},
+		{"dset", l_dset},
+		{"dget", l_dget},
 	}
 
 	for f in fns {
@@ -461,4 +467,76 @@ l_fset :: proc "c" (L: ^lua.State) -> c.int {
 
 	rico.fset(mem, n, f)
 	return 0
+}
+
+@(private)
+l_time :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	push_integer(L, Integer(get_mem(L).frames))
+	push_integer(L, 60)
+	lua.arith(L, .DIV)
+
+	return 1
+}
+
+@(private)
+l_clip :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	mem := get_mem(L)
+
+	if lua.gettop(L) == 0 {
+		rico.clip_reset(mem)
+		return 0
+	}
+
+	rico.clip(mem, arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), arg_int(L, 4))
+	return 0
+}
+
+@(private)
+l_stat :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	mem := get_mem(L)
+
+	switch arg_int(L, 1) {
+	case 0:
+		push_integer(L, Integer(mem.stats.cpu))
+		push_integer(L, 100)
+		lua.arith(L, .DIV)
+	case 1:
+		push_integer(L, Integer(mem.stats.fps))
+	case 2:
+		lua.getglobal(L, "collectgarbage")
+		lua.pushstring(L, "count")
+		lua.call(L, 1, 1)
+	case:
+		push_integer(L, 0)
+	}
+
+	return 1
+}
+
+@(private)
+l_dset :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	rico.dset(get_mem(L), arg_int(L, 1), f32(check_number(L, 2)))
+	return 0
+}
+
+@(private)
+l_dget :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	v := rico.dget(get_mem(L), arg_int(L, 1))
+	if math.floor(v) == v && abs(v) < 1e15 {
+		push_integer(L, Integer(v))
+		return 1
+	}
+
+	push_integer(L, Integer(f64(v) * 65536))
+	push_integer(L, 65536)
+	lua.arith(L, .DIV)
+	return 1
 }

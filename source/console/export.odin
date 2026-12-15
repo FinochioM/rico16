@@ -46,13 +46,19 @@ play_exported :: proc(pf: platform.Interface, png: []byte) {
 
 	set_icon(pf)
 
-    p: player.Player
-	if !player.start(&p, pf, png, name) {
+	dir, _ := path_split(exe)
+	save := join(dir, cat(name, ".sav"))
+	data, _ := file_read(save)
+
+	p: player.Player
+	if !player.start(&p, pf, png, name, data) {
 		return
 	}
 	defer player.stop(&p)
 
-	for player.step(&p) {}
+	for player.step(&p) {
+		write_save(p.mem, save)
+	}
 }
 
 export_desktop :: proc(con: ^Console, out, base: string, target: Target, exe_path, lib_dir: string, png: []byte) -> bool {

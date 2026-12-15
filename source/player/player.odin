@@ -21,7 +21,7 @@ Player :: struct {
 	last: f64,
 }
 
-start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string) -> bool {
+start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string, save: []byte = nil) -> bool {
 	p.pf = pf
 	p.mem = new(rico.Memory)
 	rico.init(p.mem, .Standard)
@@ -33,6 +33,7 @@ start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string) -> 
 	}
 
 	p.code = code
+	rico.load_save(p.mem, save)
 	p.pixels = make([]u32, rico.SCREEN_MAX_W * rico.SCREEN_MAX_H)
 	p.audio = make([]f32, AUDIO_AHEAD * 2)
 	p.has_audio = pf.audio_open(rico.SAMPLE_RATE)
@@ -54,13 +55,16 @@ step :: proc(p: ^Player) -> bool {
 	p.last = now
 
 	ticked := false
+	used := 0.0
 
 	for p.acc >= FRAME {
+		start := pf.time()
 		for i in 0..<rico.MAX_PLAYERS {
 			rico.update_pad(p.mem, i, transmute(rico.Buttons)pf.pad(i))
 		}
 
 		luabind.update(&p.game)
+		used += pf.time() - start
 		ticked = true
 		p.acc -= FRAME
 	}
@@ -73,7 +77,9 @@ step :: proc(p: ^Player) -> bool {
 	}
 
 	if ticked {
+		start := pf.time()
 		luabind.draw(&p.game)
+		rico.count_frame(p.mem, used + pf.time() - start, now)
 
 		if p.game.err != "" {
 			draw_error(p.mem, p.game.err, "sorry, this cart crashed")

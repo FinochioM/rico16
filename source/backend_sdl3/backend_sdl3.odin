@@ -310,6 +310,10 @@ key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 			return .F4, true
 		case .F5:
 			return .F5, true
+		case .F6:
+			return .F6, true
+		case .F8:
+			return .F8, true
 	}
 
 	return {}, false

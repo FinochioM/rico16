@@ -87,3 +87,10 @@ join :: proc(a, b: string) -> string {
 keep_dropped :: proc(path: string) -> string {
 	return path
 }
+
+capture_dir :: proc() -> string {
+	return dir_get()
+}
+
+deliver :: proc(path: string) {
+}

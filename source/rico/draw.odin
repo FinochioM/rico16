@@ -2,8 +2,32 @@ package rico
 
 import "core:slice"
 
+Clip :: struct {
+	x, y, w, h: int,
+	on: bool,
+}
+
+clip :: proc(mem: ^Memory, x, y, w, h: int) {
+	mem.clip = {x, y, w, h, true}
+}
+
+clip_reset :: proc(mem: ^Memory) {
+	mem.clip = {}
+}
+
+view :: proc(mem: ^Memory) -> (x0, y0, x1, y1: int) {
+	w, h := screen_size(mem)
+	if !mem.clip.on {
+		return 0, 0, w, h
+	}
+
+	c := mem.clip
+	return max(c.x, 0), max(c.y, 0), min(c.x + c.w, w), min(c.y + c.h, h)
+}
+
 cls :: proc(mem: ^Memory, col: u8 = 0) {
 	w, h := screen_size(mem)
+	mem.clip = {}
 	slice.fill(mem.screen[:w * h], col & 15)
 }
 
@@ -12,12 +36,13 @@ camera :: proc(mem: ^Memory, x, y: int) {
 }
 
 pset :: proc(mem: ^Memory, x, y: int, col: u8) {
-	w, h := screen_size(mem)
+	w, _ := screen_size(mem)
+	x0, y0, x1, y1 := view(mem)
 
 	px := x - mem.camera.x
 	py := y - mem.camera.y
 
-	if px < 0 || py < 0 || px >= w || py >= h {
+	if px < x0 || py < y0 || px >= x1 || py >= y1 {
 		return
 	}
 
@@ -67,14 +92,15 @@ rect :: proc(mem: ^Memory, x0, y0, x1, y1: int, col: u8) {
 }
 
 rectfill :: proc(mem: ^Memory, x0, y0, x1, y1:int, col: u8) {
-	w, h := screen_size(mem)
+	w, _ := screen_size(mem)
+	vx0, vy0, vx1, vy1 := view(mem)
 
 	cx, cy := mem.camera.x, mem.camera.y
 
-	ax := max(min(x0, x1) - cx, 0)
-	bx := min(max(x0, x1) - cx, w - 1)
-	ay := max(min(y0, y1) - cy, 0)
-	by := min(max(y0, y1) - cy, h - 1)
+	ax := max(min(x0, x1) - cx, vx0)
+	bx := min(max(x0, x1) - cx, vx1 - 1)
+	ay := max(min(y0, y1) - cy, vy0)
+	by := min(max(y0, y1) - cy, vy1 - 1)
 
 	if ax > bx || ay > by {
 		return

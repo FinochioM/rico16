@@ -184,3 +184,21 @@ chunk :: proc(out: ^[dynamic]byte, kind: string, data: []byte) {
 
 	put_u32(out, hash.crc32(out[start:]), true)
 }
+
+screenshot_png :: proc(rgb: []u32, w, h, scale: int, allocator := context.allocator) -> []byte {
+	sw, sh := w * scale, h * scale
+	rgba := make([]byte, sw * sh * 4, context.temp_allocator)
+
+	for y in 0..<sh {
+		for x in 0..<sw {
+			c := rgb[(y / scale) * w + x / scale]
+			p := rgba[(y * sw + x) * 4:]
+			p[0] = u8(c >> 16)
+			p[1] = u8(c >> 8)
+			p[2] = u8(c)
+			p[3] = 255
+		}
+	}
+
+	return encode_png(rgba, sw, sh, allocator)
+}

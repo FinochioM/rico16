@@ -180,6 +180,11 @@ run_game :: proc(con: ^Console) -> bool {
 	con.back = .Editor if con.state == .Editor else .Shell
 
 	con.ram^ = con.rom^
+	if con.path != "" {
+		if data, ok := file_read(save_path(con.path)); ok {
+			rico.load_save(con.ram, data)
+		}
+	}
 	luabind.load(&con.game, con.ram, transmute([]byte)con.code, name, backend.escape_down)
 	con.state = .Running
 

@@ -9,6 +9,7 @@ import "rico16:rico"
 import "rico16:backend_sdl3"
 import "rico16:editors"
 import "rico16:player"
+import "rico16:cart"
 
 #assert(len(platform.Pad_Button) == len(rico.Button))
 #assert(size_of(platform.Pad_State) == size_of(rico.Buttons))
@@ -48,6 +49,8 @@ Console :: struct {
 	acc: f64,
 	last: f64,
 	last_check: f64,
+	gif: cart.Gif,
+	recording: bool,
 }
 
 console_init :: proc(con: ^Console) {
@@ -98,6 +101,10 @@ console_start :: proc(con: ^Console, pf: platform.Interface, first: string) -> b
 }
 
 console_stop :: proc(con: ^Console) {
+	if con.recording {
+		gif_save(con)
+	}
+
 	console_destroy(con)
 	delete(con.audio)
 	delete(con.pixels)
@@ -190,13 +197,16 @@ console_step :: proc(con: ^Console) -> bool {
 	}
 
 	ticked := false
+	used := 0.0
 
 	for con.acc >= FRAME {
 		if con.state == .Running {
+			start := pf.time()
 			for p in 0..<rico.MAX_PLAYERS {
 				rico.update_pad(con.ram, p, transmute(rico.Buttons)pf.pad(p))
 			}
 			luabind.update(&con.game)
+			used += pf.time() - start
 		}
 
 		loaded := editors.skin_step(&con.ed)
@@ -208,6 +218,10 @@ console_step :: proc(con: ^Console) -> bool {
 		con.ed.blink += 1
 		ticked = true
 		con.acc -= FRAME
+	}
+
+	if con.state == .Running && con.path != "" {
+		write_save(con.ram, save_path(con.path))
 	}
 
 	if con.has_audio {
@@ -236,7 +250,9 @@ console_step :: proc(con: ^Console) -> bool {
 	case .Running:
 		screen = con.ram
 		if ticked {
+			start := pf.time()
 			luabind.draw(&con.game)
+			rico.count_frame(con.ram, used + pf.time() - start, now)
 			if con.game.err != "" {
 				player.draw_error(con.ram, con.game.err, "fix the cart and save, it reloads by itself")
 			}
@@ -259,6 +275,16 @@ console_step :: proc(con: ^Console) -> bool {
 		rico.to_rgb(screen, con.pixels)
 	}
 	pf.present(con.pixels, w, h)
+
+	if .F6 in keys {
+		screenshot(con, w, h)
+	}
+
+	if .F8 in keys {
+		gif_toggle(con, w, h)
+	} else if ticked {
+		gif_step(con, w, h)
+	}
 
 	free_all(context.temp_allocator)
 

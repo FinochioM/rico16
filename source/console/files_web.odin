@@ -199,3 +199,11 @@ keep_dropped :: proc(path: string) -> string {
 	}
 	return file
 }
+
+capture_dir :: proc() -> string {
+	return "/tmp"
+}
+
+deliver :: proc(path: string) {
+	download(path)
+}

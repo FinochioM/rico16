@@ -4,7 +4,7 @@ package platform
 Key :: enum u8 {
 	Tab, Escape, Enter, Backspace, Up, Down,
 	Left, Right, Home, End, Page_Up, Page_Down, Delete,
-	F1, F2, F3, F4, F5,
+	F1, F2, F3, F4, F5, F6, F8,
 }
 
 Keys :: bit_set[Key]

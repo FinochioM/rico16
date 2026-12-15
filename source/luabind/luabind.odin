@@ -78,6 +78,10 @@ unload :: proc(cart: ^Cart) {
 }
 
 update :: proc(cart: ^Cart) {
+	if cart.mem != nil {
+		cart.mem.frames += 1
+	}
+
 	call(cart, "_update")
 }
 

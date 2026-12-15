@@ -40,6 +40,10 @@ Memory :: struct {
 	sfx: [MAX_SFX]Sfx,
 	echo: Echo,
 	sprite_flags: [MAX_SPRITES]u8,
+	clip: Clip,
+	frames: int,
+	stats: Stats,
+	save: Save,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {
