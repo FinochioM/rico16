@@ -6,7 +6,7 @@ import "rico16:rico"
 import "rico16:cart"
 
 art_paths :: proc(path: string) -> (sheet, pals: string) {
-	base := strings.trim_suffix(path, ".lua")
+	base := strings.trim_suffix(strings.trim_suffix(path, ".lua"), ".fnl")
 	sheet = strings.concatenate({base, ".png"}, context.temp_allocator)
 	pals = strings.concatenate({base, ".pal.png"}, context.temp_allocator)
 
@@ -75,6 +75,7 @@ load_lua :: proc(mem: ^rico.Memory, path: string) -> (code: string, ok: bool) {
 	}
 
 	mem.mode = .Standard
+	mem.lang = .Fennel if strings.has_suffix(path, ".fnl") else .Lua
 	load_art(mem, path)
 
 	return string(data), true

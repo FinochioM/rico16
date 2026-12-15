@@ -6,6 +6,11 @@ Mode :: enum u8 {
 	Hires,// 512x448
 }
 
+Lang :: enum u8 {
+	Lua,
+	Fennel,
+}
+
 MODE_SIZE := [Mode][2]int {
 	.Standard = {256, 224},
 	.Wide = {320, 180},
@@ -17,6 +22,7 @@ SCREEN_MAX_H :: 448
 
 Memory :: struct {
 	mode: Mode,
+	lang: Lang,
 	palettes: [16][16]u32,
 	draw_pal: [16]u8,
 	transparent: Colors,

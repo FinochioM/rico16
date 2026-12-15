@@ -24,7 +24,7 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 
 	cart.mem = mem
 
-	cart.tokens = count_tokens(string(source))
+	cart.tokens = count_tokens(string(source), mem.lang)
 	if cart.tokens > MAX_TOKENS {
 		cart.err = fmt.aprintf("%s: too many tokens (%d / %d)", name, cart.tokens, MAX_TOKENS)
 
@@ -32,7 +32,7 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 	}
 
 	code := source
-	if is_fennel(string(source)) {
+	if mem.lang == .Fennel {
 		lua_src, err := compile_fennel(string(source), context.temp_allocator)
 		if err != "" {
 			cart.err = strings.clone(err)

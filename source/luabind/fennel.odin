@@ -11,19 +11,6 @@ local opts = {allowedGlobals = false, filename = "cart", correlate = true, ["err
 fennel.compileString(src, opts)
 return fennel.compileString(src .. "\n(set _G._init _init) (set _G._update _update) (set _G._draw _draw)", opts)`
 
-is_fennel :: proc(src: string) -> bool {
-	for i in 0..<len(src) {
-		switch src[i] {
-		case ' ', '\t', '\r', '\n':
-		case ';', '(':
-			return true
-		case:
-			return false
-		}
-	}
-	return false
-}
-
 compile_fennel :: proc(src: string, allocator := context.allocator) -> (out: string, err: string) {
 	L := lua.L_newstate()
 	defer lua.close(L)

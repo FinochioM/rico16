@@ -1,7 +1,9 @@
 package luabind
 
-count_tokens :: proc(src: string) -> int {
-	if is_fennel(src) {
+import "rico16:rico"
+
+count_tokens :: proc(src: string, lang := rico.Lang.Lua) -> int {
+	if lang == .Fennel {
 		return count_fennel_tokens(src)
 	}
 

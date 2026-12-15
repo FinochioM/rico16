@@ -8,7 +8,7 @@ import "rico16:editors"
 import "rico16:rico"
 
 HELP := [?]string {
-	"new: start an empty cart",
+	"new [lua|fennel]: start a new cart",
 	"load <cart>: load a .r16, .r16.png, .lua or .fnl cart",
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
@@ -37,7 +37,7 @@ run_command :: proc(con: ^Console, line: string) {
 			shell_print(sh, h)
 		}
 	case "new":
-		new_cart(con)
+		new_cart(con, arg)
 	case "load":
 		if arg == "" {
 			shell_print(sh, "load what?", BAD)
@@ -129,18 +129,26 @@ load_rom :: proc(con: ^Console, name: string) -> bool {
 	con.path = path
 
 	editors.set_code(&con.ed, con.code)
-	con.ed.tokens = luabind.count_tokens(con.code)
+	con.ed.tokens = luabind.count_tokens(con.code, con.rom.lang)
 
 	watch_stop(&con.watch)
 	watch_start(&con.watch, con.path)
 
 	_, file := path_split(path)
-	shell_print(sh, fmt.tprintf("loaded %s (%d tokens)", file, luabind.count_tokens(code)), GOOD)
+	shell_print(sh, fmt.tprintf("loaded %s (%d tokens)", file, luabind.count_tokens(code, con.rom.lang)), GOOD)
 	return true
 }
 
-new_cart :: proc(con: ^Console) {
-	hello_cart(con)
+new_cart :: proc(con: ^Console, lang: string) {
+	switch lang {
+	case "", "lua":
+		hello_cart(con, .Lua)
+	case "fennel":
+		hello_cart(con, .Fennel)
+	case:
+		shell_print(&con.shell, fmt.tprintf("unknown language: %s (lua or fennel)", lang), BAD)
+		return
+	}
 	shell_print(&con.shell, "new cart, esc to edit it", GOOD)
 }
 
@@ -152,7 +160,7 @@ sync_code :: proc(con: ^Console) {
 	con.ed.code.changed = false
 	delete(con.code)
 	con.code = strings.clone(string(con.ed.code.text[:]))
-	con.ed.tokens = luabind.count_tokens(con.code)
+	con.ed.tokens = luabind.count_tokens(con.code, con.rom.lang)
 }
 
 status_from_shell :: proc(con: ^Console) {

@@ -15,7 +15,7 @@ SHEET_H :: rico.MAX_SPRITES / rico.SHEET_COLS * rico.SPRITE_SIZE
 SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 
 SECTIONS := [?]string {
-	"__lua__", "__pal__", "__gfx__", "__sprpal__",
+	"__lua__", "__fennel__", "__pal__", "__gfx__", "__sprpal__",
 	"__map0__", "__map1__", "__map2__", "__map3__",
 	"__sfx__", "__music__", "__sram__", "__samples__",
 	"__echo__", "__flags__",
@@ -38,7 +38,7 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, s
 
 	fmt.sbprintf(&sb, "%s\nmode %d\n", HEADER, int(mem.mode))
 
-	strings.write_string(&sb, "__lua__\n")
+	strings.write_string(&sb, "__fennel__\n" if mem.lang == .Fennel else "__lua__\n")
 	strings.write_string(&sb, code)
 
 	if code != "" && !strings.has_suffix(code, "\n") {
@@ -72,6 +72,7 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 
 	clear(mem)
 	mem.mode = .Standard
+	mem.lang = .Lua
 
 	code_sb := strings.builder_make(allocator)
 	section := ""
@@ -81,13 +82,17 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 		if slice.contains(SECTIONS[:], line) {
 			section = line
 			row = 0
+
+			if line == "__fennel__" {
+				mem.lang = .Fennel
+			}
 			continue
 		}
 
 		switch section {
 			case "":
 				read_header(mem, line)
-			case "__lua__":
+			case "__lua__", "__fennel__":
 				strings.write_string(&code_sb, line)
 				strings.write_byte(&code_sb, '\n')
 			case "__pal__":
@@ -192,7 +197,7 @@ read_pal :: proc(mem: ^rico.Memory, line:string, row:int) {
 	}
 
 	for c in 0..<min(len(line) / 6, 16) {
-		mem.palettes[row][c] = rico.snap15(u32(unhex(line, c * 6, 6)))
+		mem.palettes[row][c] = rico.snap15(u32(unhex(line, c * 6, 6)))	
 	}
 }
 

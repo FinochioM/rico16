@@ -9,7 +9,10 @@ CODE_TEXT :: 4
 KEYWORD :: 11
 NUMBER :: 14
 STRING :: 9
-COMMENT :: 3
+COMMENT :: 6
+API_CALL :: 15
+FUNC :: 5
+PUNCT :: 3
 SELECTION :: 2
 
 MARGIN :: 3
@@ -19,6 +22,14 @@ KEYWORDS := [?]string {
 	"and", "break", "do", "else", "elseif", "end", "false", "for",
 	"function", "goto", "if", "in", "local", "nil", "not", "or",
 	"repeat", "return", "then", "true", "until", "while",
+}
+
+API_NAMES := [?]string {
+	"cls", "pset", "pget", "line", "rect", "rectfill", "circ", "circfill",
+	"print", "btn", "btnp", "spr", "sprx", "sset", "sget", "sprpal", "pal",
+	"palt", "palset", "map", "mset", "mget", "mapsize", "camera", "mode7",
+	"mode7line", "spoke", "speek", "sslot", "voice", "sfx", "echo", "fget",
+	"fset",
 }
 
 FENNEL_KEYWORDS := [?]string {
@@ -447,7 +458,7 @@ code_draw :: proc(ed: ^Editors) {
 	mem := ed.mem
 	rows := code_rows(mem)
 	lo, hi, selected := selection(ce)
-	fennel := is_fennel(string(ce.text[:]))
+	fennel := ed.rom.lang == .Fennel
 
 	for i in 0..<rows {
 		l := ce.top + i
@@ -535,9 +546,23 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 			for j < len(s) && is_name(s[j]) {
 				j += 1
 			}
-			if slice.contains(KEYWORDS[:], s[i:j]) {
-				col = KEYWORD
+			word := s[i:j]
+			k := j
+			for k < len(s) && s[k] == ' ' {
+				k += 1
 			}
+			switch {
+			case word == "true" || word == "false" || word == "nil":
+				col = NUMBER
+			case slice.contains(KEYWORDS[:], word):
+				col = KEYWORD
+			case slice.contains(API_NAMES[:], word):
+				col = API_CALL
+			case k < len(s) && s[k] == '(':
+				col = FUNC
+			}
+		case ch != ' ' && ch != '\t':
+			col = PUNCT
 		}
 
 		for b in transmute([]u8)s[i:j] {
@@ -551,19 +576,6 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 	}
 }
 
-@(private)
-is_fennel :: proc(src: string) -> bool {
-	for i in 0..<len(src) {
-		switch src[i] {
-		case ' ', '\t', '\r', '\n':
-		case ';', '(':
-			return true
-		case:
-			return false
-		}
-	}
-	return false
-}
 
 @(private)
 is_fennel_break :: proc(ch: u8) -> bool {
@@ -578,6 +590,8 @@ is_fennel_break :: proc(ch: u8) -> bool {
 draw_fennel_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 	cx := x
 	i := 0
+	call := false
+	def := false
 
 	for i < len(s) {
 		ch := s[i]
@@ -611,9 +625,26 @@ draw_fennel_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 			for j < len(s) && !is_fennel_break(s[j]) {
 				j += 1
 			}
-			if slice.contains(FENNEL_KEYWORDS[:], s[i:j]) {
+			word := s[i:j]
+			switch {
+			case word == "true" || word == "false" || word == "nil":
+				col = NUMBER
+			case slice.contains(FENNEL_KEYWORDS[:], word):
 				col = KEYWORD
+			case slice.contains(API_NAMES[:], word):
+				col = API_CALL
+			case strings.contains_rune("+-*/%=<>.", rune(ch)):
+				col = PUNCT
+			case call || def:
+				col = FUNC
 			}
+		case ch != ' ' && ch != '\t':
+			col = PUNCT
+		}
+
+		if ch != ' ' && ch != '\t' {
+			def = s[i:j] == "fn" || s[i:j] == "lambda"
+			call = ch == '('
 		}
 
 		for b in transmute([]u8)s[i:j] {
