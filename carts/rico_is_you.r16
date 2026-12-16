@@ -1,4 +1,4 @@
-rico16 cart 1
+rico16 cart 2
 mode 0
 __lua__
 level = {
@@ -49,6 +49,7 @@ function restart()
   history = {}
   won = false
   find_rules()
+  apply_swaps()
 end
 
 function is_word(o)
@@ -67,16 +68,26 @@ end
 function try_rule(a, dx, dy)
   local b = word_at(a.x + dx, a.y + dy)
   local c = word_at(a.x + dx * 2, a.y + dy * 2)
-  if b and c and b.k == "w_is" and props[c.k] then
-    rules[nouns[a.k]][props[c.k]] = true
-    a.on = true
-    b.on = true
-    c.on = true
+  if not (b and c and b.k == "w_is") then
+    return
   end
+
+  if props[c.k] then
+    rules[nouns[a.k]][props[c.k]] = true
+  elseif nouns[c.k] then
+    table.insert(swaps, { from = nouns[a.k], to = nouns[c.k]})
+  else
+    return
+  end
+
+  a.on = true
+  b.on = true
+  c.on = true
 end
 
 function find_rules()
   rules = { blob = {}, star = {}, bush = {}, box = {} }
+  swaps = {}
   for _, o in ipairs(objs) do
     o.on = false
   end
@@ -84,6 +95,17 @@ function find_rules()
     if nouns[o.k] then
       try_rule(o, 1, 0)
       try_rule(o, 0, 1)
+    end
+  end
+end
+
+function apply_swaps()
+  for _, o in ipairs(objs) do
+    for _, s in ipairs(swaps) do
+      if o.k == s.from and s.from ~= s.to then
+        o.k = s.to
+        break
+      end
     end
   end
 end
@@ -158,6 +180,8 @@ function step(dx, dy)
     push(o, dx, dy)
   end
   find_rules()
+  apply_swaps()
+
   check_win()
 end
 
