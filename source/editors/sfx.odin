@@ -360,7 +360,7 @@ sfx_draw :: proc(ed: ^Editors) {
 	icon_button(ed, SFX_PREV, "<", false, int(Icon.Arrow_Left))
 	rico.print(mem, fmt.tprintf("%02d", ed.sfx), SFX_PREV.x + 15, SFX_PREV.y + 3, ON)
 	icon_button(ed, SFX_NEXT, ">", false, int(Icon.Arrow_Right))
-	draw_slider(ed, 0, SPEED_SLIDER, int(s.speed), 1, rico.MAX_SPEED)
+	draw_slider(ed, 0, SPEED_SLIDER, int(s.speed), 1, rico.MAX_SPEED, "speed")
 	icon_button(ed, SFX_PLAY, "p", ed.playing, int(Icon.Play))
 	icon_button(ed, SFX_STOP, "x", false, int(Icon.Stop))
 	icon_button(ed, VOL_TAB, "v", ed.sfx_row == .Vol, int(Icon.Vol))
@@ -408,9 +408,9 @@ draw_canvas :: proc(ed: ^Editors, c: Canvas) {
 	}
 
 	loop := s.loops[row]
-	draw_slider(ed, loop_slider(c, 0), loop_rect(c, 0), int(loop.start), 0, rico.SFX_STEPS - 1)
-	draw_slider(ed, loop_slider(c, 1), loop_rect(c, 1), int(loop.size), 0, rico.SFX_STEPS)
-
+	draw_slider(ed, loop_slider(c, 0), loop_rect(c, 0), int(loop.start), 0, rico.SFX_STEPS - 1, "start")
+	draw_slider(ed, loop_slider(c, 1), loop_rect(c, 1), int(loop.size), 0, rico.SFX_STEPS, "loop")
+	
 	lo, count := row_levels(row)
 	g, pitch := grid_rect(c, row)
 	colors := LED_COLORS[row]

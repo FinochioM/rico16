@@ -14,6 +14,7 @@ PAGE_ROWS :: PAGE_SPRITES / rico.SHEET_COLS
 SHEET_ROWS :: rico.MAX_SPRITES / rico.SHEET_COLS
 PAGE_LABELS := [PAGES]string{"1", "2", "3", "4", "5", "6", "7", "8"}
 SLIDE_PAD :: 2
+SLIDER_TEXT :: 1
 
 page_rect :: proc(ed: ^Editors, i: int) -> Rect {
 	if ed.tab == .Sprite {
@@ -355,7 +356,7 @@ slide :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi, step: int) -> (int, boo
 }
 
 @(private)
-draw_slider :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi: int) {
+draw_slider :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi: int, label := "") {
 	mem := ed.mem
 	track := r.w - 2 * SLIDE_PAD - 1
 	if !has(ed, LAYOUTS[ed.tab]) {
@@ -367,11 +368,21 @@ draw_slider :: proc(ed: ^Editors, id: int, r: Rect, v, lo, hi: int) {
 
 	kx := r.x + SLIDE_PAD + (clamp(v, lo, hi) - lo) * track / max(hi - lo, 1) - 1
 	dragging := ed.slider_on && ed.slider == id
+
+	if label != "" {
+		tw := rico.text_width(mem, label)
+		tx := r.x + SLIDE_PAD + 1
+		if kx < tx + tw + 2 {
+			tx = r.x + r.w - SLIDE_PAD - 1 - tw
+		}
+		rico.print(mem, label, tx, r.y, SLIDER_TEXT)
+	}
+
 	if has(ed, .Knob) {
 		kw := cell_size(ed, .Knob).x
 		rico.blit(mem, ed.skin[.Knob], kx, r.y, kw if dragging else 0, 0, kw, r.h)
 	} else {
-		rico.rectfill(mem, kx, r.y, kx + 2, r.y + r.h - 1, ACCENT if dragging else BRIGHT)
+		rico.rectfill(mem, kx, r.y + 1, kx + 1, r.y + r.h - 2, ACCENT if dragging else BRIGHT)
 	}
 }
 

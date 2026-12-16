@@ -33,10 +33,10 @@ FIELD_NAMES := [Field]string {
 	.Decay = "dec",
 	.Sustain = "sus",
 	.Rate = "rate",
-	.Delay = "",
-	.Feedback = "",
-	.Volume = "",
-	.Fir = "",
+	.Delay = "delay",
+	.Feedback = "feed",
+	.Volume = "vol",
+	.Fir = "fir",
 	.Pan = "pan",
 	.Noise = "nz",
 }
@@ -582,10 +582,10 @@ draw_instrument :: proc(ed: ^Editors) {
 		r := field_rect(f)
 		lo, hi, _ := field_range(f)
 		echo := f >= .Delay && f <= .Fir
-		if echo || !has(ed, .Layout_Sfx) {
+		if !echo && !has(ed, .Layout_Sfx) {
 			rico.print(mem, FIELD_NAMES[f], r.x + 1, r.y - 7, DIM)
 		}
-		draw_slider(ed, field_slider(f), r, field_value(ed, f), lo, hi)
+		draw_slider(ed, field_slider(f), r, field_value(ed, f), lo, hi, FIELD_NAMES[f])
 	}
 }
 
