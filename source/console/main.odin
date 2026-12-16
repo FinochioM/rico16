@@ -156,7 +156,7 @@ console_step :: proc(con: ^Console) -> bool {
 			rico.set_mode(con.ram, next)
 		}
 	case .Editor:
-		if .Escape in keys {
+		if .Escape in keys && !editors.wants_escape(&con.ed) {
 			editors.stop_sound(&con.ed)
 			con.state = .Shell
 		} else {

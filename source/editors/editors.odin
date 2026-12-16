@@ -294,6 +294,10 @@ draw :: proc(ed: ^Editors) {
 status_text :: proc(ed: ^Editors) -> string {
 	switch ed.tab {
 	case .Code:
+		if ed.code.finding {
+			i, n := find_count(&ed.code)
+			return fmt.tprintf("find: %s   %d/%d", string(ed.code.query[:]), i, n)
+		}
 		l := line_of(&ed.code, ed.code.cursor)
 		return fmt.tprintf("line %d/%d   %d tokens", l + 1, len(ed.code.lines), ed.tokens)
 	case .Sprite:
@@ -362,4 +366,8 @@ to_rgb :: proc(ed: ^Editors, out: []u32) {
 			out[i] = ui[c & 15]
 		}
 	}
+}
+
+wants_escape :: proc(ed: ^Editors) -> bool {
+	return ed.tab == .Code && ed.code.finding
 }

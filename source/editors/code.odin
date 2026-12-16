@@ -58,7 +58,9 @@ Code_Editor :: struct {
 	undo: [dynamic]Snapshot,
 	redo: [dynamic]Snapshot,
 	typing: bool, 
-	copied: [dynamic]u8, 
+	copied: [dynamic]u8,
+	finding: bool,
+	query: [dynamic]u8,
 }
 
 set_code :: proc(ed: ^Editors, code: string) {
@@ -74,6 +76,7 @@ set_code :: proc(ed: ^Editors, code: string) {
 	ce.left = 0
 	ce.changed = false
 	ce.typing = false
+	ce.finding = false
 	clear_snapshots(&ce.undo)
 	clear_snapshots(&ce.redo)
 	art_clear(&ed.sprite_undo)
@@ -91,6 +94,7 @@ code_destroy :: proc(ce: ^Code_Editor) {
 	delete(ce.text)
 	delete(ce.lines)
 	delete(ce.copied)
+	delete(ce.query)
 }
 
 @(private)
@@ -294,6 +298,15 @@ code_update :: proc(ed: ^Editors, input: Input) -> Action {
 	shift := .Shift in input.mods
 	rows := code_rows(mem)
 	action := Action.None
+
+	if input.shortcut == 'f' {
+		start_find(ed)
+		return .None
+	}
+
+	if find_update(ed, input) {
+		return .None
+	}
 
 	switch input.shortcut {
 	case 'z':
@@ -656,4 +669,146 @@ draw_fennel_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 
 		i = j
 	}
+}
+
+@(private)
+start_find :: proc(ed: ^Editors) {
+	ce := &ed.code
+
+	ce.finding = true
+	ce.typing = false
+	ed.status_left = 0
+
+	if lo, hi, ok := selection(ce); ok && !slice.contains(ce.text[lo:hi], '\n') {
+		clear(&ce.query)
+		append(&ce.query, ..ce.text[lo:hi])
+	}
+}
+
+@(private)
+find_update :: proc(ed: ^Editors, input: Input) -> bool {
+	ce := &ed.code
+	k := input.keys
+
+	if !ce.finding {
+		return false
+	}
+
+	if .Escape in k {
+		ce.finding = false
+		return true
+	}
+
+	if k & MOVE_KEYS != {} || clicked(ed, .Left) {
+		ce.finding = false
+		return false
+	}
+
+	used := input.typed != "" || k & EDIT_KEYS != {} || input.shortcut == 'v'
+	if !used {
+		return false
+	}
+
+	changed := false
+
+	for ch in input.typed {
+		if ch >= ' ' && ch <= '~' {
+			append(&ce.query, u8(ch))
+			changed = true
+		}
+	}
+
+	if input.shortcut == 'v' {
+		for ch in transmute([]u8)clean_paste(input.clipboard) {
+			if ch >= ' ' && ch <= '~' {
+				append(&ce.query, ch)
+				changed = true
+			}
+		}
+	}
+
+	if .Backspace in k && len(ce.query) > 0 {
+		pop(&ce.query)
+		changed = true
+	}
+
+	lo, _, ok := selection(ce)
+	start := lo if ok else ce.cursor
+
+	if changed {
+		find_next(ce, start)
+	}
+
+	if .Enter in k {
+		find_next(ce, start + 1)
+	}
+
+	ce.want_x = x_of(ed.mem, ce, ce.cursor)
+	scroll_to_cursor(ed.mem, ce)
+	ed.blink = 0
+
+	return true
+}
+
+@(private)
+lower :: proc(ch: u8) -> u8 {
+	if ch >= 'A' && ch <= 'Z' {
+		return ch + 32
+	}
+
+	return ch
+}
+
+@(private)
+match_at :: proc(ce: ^Code_Editor, pos: int) -> bool {
+	if pos + len(ce.query) > len(ce.text) {
+		return false
+	}
+
+	for ch, i in ce.query {
+		if lower(ce.text[pos + i]) != lower(ch) {
+			return false
+		}
+	}
+
+	return true
+}
+
+@(private)
+find_next :: proc(ce: ^Code_Editor, from: int) -> bool {
+	n := len(ce.text)
+	if len(ce.query) == 0 || n == 0 {
+		return false
+	}
+
+	for i in 0..<n {
+		pos := (from + i) % n
+		if match_at(ce, pos) {
+			ce.anchor = pos
+			ce.cursor = pos + len(ce.query)
+			return true
+		}
+	}
+
+	return false
+}
+
+@(private)
+find_count :: proc(ce: ^Code_Editor) -> (index, total: int) {
+	if len(ce.query) == 0 {
+		return
+	}
+
+	lo, _, ok := selection(ce)
+
+	for pos in 0..=len(ce.text) - len(ce.query) {
+		if match_at(ce, pos) {
+			total += 1
+			if ok && pos == lo {
+				index = total
+			}
+		}
+	}
+
+	return
 }
