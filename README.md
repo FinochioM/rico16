@@ -7,7 +7,7 @@ the spiritual successor to PICO-8
 **RICO-16 Jam - First Edition: Dec 12-21 on itch https://itch.io/jam/rico16-jam-1**
 
 RICO-16 is a fantasy console. It's like the SNES was for the NES: PICO-8's idea,
-one generation later. You write games in Lua 5.4, make the sprites and maps in
+one generation later. You write games in Lua 5.4 or Fennel, make the sprites and maps in
 the built-in editors and save everything as one cart file (or a png).
 
 - Download: https://efematt.itch.io/rico16 (Linux and Windows)
@@ -24,7 +24,7 @@ the built-in editors and save everything as one cart file (or a png).
 | Map | 4 layers up to 128x128 tiles, scroll, Mode 7 |
 | Sound | SNES-style chip: 8 voices, 64 KB sound RAM, BRR samples, ADSR, echo |
 | Input | 4 SNES-style pads: d-pad, A B X Y, L R, start, select |
-| Code | Lua 5.4, 16,384 tokens |
+| Code | Lua 5.4 or Fennel, 16,384 tokens |
 | Cart | 128 KB (64 KB + 64 KB sound), as text (`.r16`) or png (`.r16.png`) |
 | Export | Linux, Windows, web |
 
@@ -34,13 +34,16 @@ Run `rico16`. It boots into the shell with a hello cart loaded.
 
 ```
 run            run it, arrows move the sprite, esc stops it
+new lua|fennel     start a new cart with a selected language
 esc            open the editors (F1 code, F2 sprites, F3 map, F4 sfx)
 ctrl+r         run from the editors
 save mygame    save as mygame.r16
 export mygame  make a standalone game
 ```
 
-A cart looks like this:
+Example cart:
+
+Lua:
 
 ```lua
 function _init()
@@ -60,7 +63,23 @@ function _draw()
 end
 ```
 
-You can also write carts in your own editor: `load` a `.lua` or `.r16` file and
+Fennel:
+
+```fennel
+(var x 120)
+(var y 100)
+
+(fn _update []
+  (when (btn 0) (set x (- x 1)))
+  (when (btn 1) (set x (+ x 1))))
+
+(fn _draw []
+  (cls 4)
+  (print "hello rico" 106 80 1)
+  (spr 0 x y))
+```
+
+You can also write carts in your own editor: `load` a `.lua`, `.fnl` or `.r16` file and
 every time you save it there, RICO-16 reloads it. `rico16 mygame.r16` loads and
 runs a cart straight away.
 

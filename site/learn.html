@@ -39,7 +39,7 @@
 
 <h2 id="welcome">Welcome</h2>
 <p>RICO-16 is a fantasy console, the spiritual successor to PICO-8. Think of it like the SNES was for the NES: same idea, one generation later.</p>
-<p>You write your games (carts) in Lua 5.4 and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows or the web.</p>
+<p>You write your games (carts) in Lua 5.4 or Fennel and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows or the web.</p>
 <p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7 and 16,384 tokens of code.</p>
 
 <h2 id="start">Getting started</h2>
@@ -72,7 +72,7 @@ end</pre>
 <tr><td><code class="fn">_update()</code></td><td>Called 60 times a second. Read buttons and move things here.</td></tr>
 <tr><td><code class="fn">_draw()</code></td><td>Called after <code>_update</code>, draw everything here.</td></tr>
 </table>
-<p>You don't have to use the built-in code editor. Load a <code>.lua</code> or <code>.r16</code> file, edit it in your own editor and save: RICO-16 notices and reloads it (and restarts it if it was running).</p>
+<p>You don't have to use the built-in code editor. Load a <code>.lua</code>, <code>.fnl</code> or <code>.r16</code> file, edit it in your own editor and save: RICO-16 notices and reloads it (and restarts it if it was running).</p>
 
 <h2 id="spec">Specification</h2>
 <table class="spec">
@@ -82,7 +82,7 @@ end</pre>
 <tr><td>MAP</td><td>4 layers, each up to 128x128 tiles (2048x2048 pixels). Layers wrap around. Mode 7 on any layer.</td></tr>
 <tr><td>INPUT</td><td>4 SNES-style pads: d-pad, A B X Y, L R, start, select. Keyboard is player 1, gamepads work too.</td></tr>
 <tr><td>SOUND</td><td>A sound chip like the SNES one: 8 voices, 32 kHz stereo, 64 KB of sound RAM for BRR samples and echo, 32 sample slots, ADSR, noise, echo. 64 sfx.</td></tr>
-<tr><td>CODE</td><td>Lua 5.4, 16,384 tokens.</td></tr>
+<tr><td>CODE</td><td>Lua 5.4 or Fennel, 16,384 tokens.</td></tr>
 <tr><td>CART</td><td>128 KB: 64 KB compressed for code, sprites and maps plus up to 64 KB of sound RAM. Saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
 <tr><td>SPEED</td><td>60 fps.</td></tr>
 <tr><td>EXPORT</td><td>Linux, Windows and web.</td></tr>
@@ -93,8 +93,8 @@ end</pre>
 <table>
 <tr><th>Command</th><th>What it does</th><th>Usage</th></tr>
 <tr><td><code>help</code></td><td>List the commands.</td><td><code>help</code></td></tr>
-<tr><td><code>new</code></td><td>Start a new cart (the hello cart).</td><td><code>new</code></td></tr>
-<tr><td><code>load</code></td><td>Load a cart. You can leave out the extension, it tries <code>.r16</code>, <code>.r16.png</code> and <code>.lua</code>.</td><td><code>load &lt;cart&gt;</code></td></tr>
+<tr><td><code>new</code></td><td>Start a new cart (the hello cart). Give it <code>fennel</code> for a Fennel cart, Lua is the default.</td><td><code>new [lua|fennel]</code></td></tr>
+<tr><td><code>load</code></td><td>Load a cart. You can leave out the extension, it tries <code>.r16</code>, <code>.r16.png</code>, <code>.lua</code> and <code>.fnl</code>.</td><td><code>load &lt;cart&gt;</code></td></tr>
 <tr><td><code>run</code></td><td>Run the loaded cart from the start (Hotkey: <kbd>ctrl+r</kbd> in the editors).</td><td><code>run</code></td></tr>
 <tr><td><code>resume</code></td><td>Go back to the running cart where you left it.</td><td><code>resume</code></td></tr>
 <tr><td><code>save</code></td><td>Save the cart. No name saves over the current file. End the name in <code>.png</code> to save a png cart with a label (Hotkey: <kbd>ctrl+s</kbd> in the editors).</td><td><code>save [name]</code><br><code>save [name.r16.png]</code></td></tr>
@@ -120,6 +120,8 @@ end</pre>
 <tr><td><code class="fn">circfill(x, y, r, [col=7])</code></td><td>Draw a filled circle.</td></tr>
 <tr><td><code class="fn">print(text, [x=0], [y=0], [col=7]) -&gt; x</code></td><td>Draw text. <code>\n</code> starts a new line (7 px down). Returns the x where the text ended, handy to keep printing after it. Numbers work too.</td></tr>
 <tr><td><code class="fn">camera([x=0], [y=0])</code></td><td>Move the camera: everything after it is drawn shifted by <code>-x, -y</code>. Works for shapes, text, sprites and <code>map</code>, not for <code>mode7</code>.</td></tr>
+<tr><td><code class="fn">clip(x, y, w, h)</code></td><td>Only draw inside this box (screen pixels, the camera doesn't move it). Everything is clipped: shapes, text, sprites, <code>map</code> and <code>mode7</code>.</td></tr>
+<tr><td><code class="fn">clip()</code></td><td>Draw on the whole screen again. <code>cls</code> resets the clip too.</td></tr>
 </table>
 
 <h3>Sprites</h3>
@@ -171,8 +173,32 @@ end</pre>
 <tr><td><code class="fn">btnp(b, [player=0]) -&gt; bool</code></td><td>Was it just pressed? If you keep holding it, it's true again after 15 frames and then every 4 frames.</td></tr>
 </table>
 
+<h3>System</h3>
+<table class="api">
+<tr><td><code class="fn">t() -&gt; seconds</code></td><td>Seconds since the cart started, counted in frames (1/60 each). <code>time()</code> is the same.</td></tr>
+<tr><td><code class="fn">stat(n) -&gt; v</code></td><td><code>0</code>: CPU used by the last frame (1 = the whole frame), <code>1</code>: frames per second, <code>2</code>: Lua memory in KB.</td></tr>
+<tr><td><code class="fn">dset(i, v)</code></td><td>Save a number in slot <code>i</code> (0-255). It's written to <code>&lt;cart&gt;.sav</code> next to the cart, so it's still there next time you run it.</td></tr>
+<tr><td><code class="fn">dget(i) -&gt; v</code></td><td>Read save slot <code>i</code>. Empty slots are 0.</td></tr>
+</table>
+<p>Save slots keep numbers as 32-bit floats, so whole numbers are exact up to 16,777,216.</p>
+
 <h3>Lua</h3>
 <p>You get Lua 5.4 with <code>table</code>, <code>string</code>, <code>math</code>, <code>coroutine</code> and <code>utf8</code>. No <code>io</code>, <code>os</code> or <code>require</code>. <code>print</code> is the RICO-16 one (it draws). Use <code>math.random</code> for random numbers and <code>//</code> for integer division.</p>
+
+<h3>Fennel</h3>
+<p>A cart can also be written in <a href="https://fennel-lang.org">Fennel</a>, a small Lisp that turns into Lua. A cart is Lua or Fennel, never both: <code>new fennel</code> starts a Fennel cart and a <code>.fnl</code> file loads as one. Every API function works the same, <code>spr(0, x, y)</code> becomes <code>(spr 0 x y)</code>, and you still write <code>_init</code>, <code>_update</code> and <code>_draw</code>:</p>
+<pre>(var x 120)
+(var y 100)
+
+(fn _update []
+  (when (btn 0) (set x (- x 1)))
+  (when (btn 1) (set x (+ x 1))))
+
+(fn _draw []
+  (cls 4)
+  (print "hello rico" 106 80 1)
+  (spr 0 x y))</pre>
+<p>The same Lua libraries are there (<code>table</code>, <code>string</code>, <code>math</code>...), still no <code>require</code>. If the brackets don't match you get the line and column on screen.</p>
 
 <h2 id="buttons">Button IDs</h2>
 <table>
@@ -202,6 +228,8 @@ end</pre>
 <tr><td><kbd>ctrl+s</kbd></td><td>Save the cart.</td></tr>
 <tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo in the code, sprite, map and sfx editors.</td></tr>
 <tr><td><kbd>tab</kbd> while running</td><td>Try the cart in the next screen mode. Not saved.</td></tr>
+<tr><td><kbd>F6</kbd></td><td>Save a screenshot (png, 2x size) in the current folder.</td></tr>
+<tr><td><kbd>F8</kbd></td><td>Start / stop recording a gif (2x size, stops by itself after 10 seconds). In the browser both get downloaded.</td></tr>
 </table>
 
 <h2 id="editors">Editors</h2>
@@ -213,6 +241,7 @@ end</pre>
 <tr><td><kbd>shift</kbd> + arrows, mouse drag</td><td>Select</td></tr>
 <tr><td><kbd>home</kbd> / <kbd>end</kbd></td><td>Start / end of the line (with <kbd>ctrl</kbd>: of the file)</td></tr>
 <tr><td><kbd>page up</kbd> / <kbd>page down</kbd></td><td>Scroll a screen</td></tr>
+<tr><td><kbd>ctrl+f</kbd></td><td>Find. Type to jump to the first match (upper / lower case doesn't matter), <kbd>enter</kbd> for the next one, <kbd>esc</kbd> to close. A selected word is searched right away</td></tr>
 </table>
 <p>The status bar shows the line and how many tokens you've used.</p>
 <h3>Sprite</h3>
@@ -304,15 +333,16 @@ end</pre>
 </table>
 
 <h2 id="tokens">Tokens</h2>
-<p>Code is limited to 16,384 tokens, not characters, so comments, spaces and long names are free. Each name, number, string and operator is one token. <code>end</code>, <code>local</code>, commas, dots, semicolons, colons and closing brackets cost nothing. The code editor shows the count in the status bar.</p>
+<p>Code is limited to 16,384 tokens, not characters, so comments, spaces and long names are free. Each name, number, string and operator is one token. <code>end</code>, <code>local</code>, commas, dots, semicolons, colons and closing brackets cost nothing. In Fennel every name, number, string and <code>:key</code> is one token, brackets and comments are free. The code editor shows the count in the status bar.</p>
 
 <h2 id="carts">Cart files</h2>
 <table>
 <tr><td><code>.r16</code></td><td>Text file: the code plus hex for sprites, sprite flags, maps, palettes, sound RAM and sfx. Easy to diff and keep in git.</td></tr>
 <tr><td><code>.r16.png</code></td><td>The same cart hidden inside a 512x512 png, so it shows a label. Up to 128 KB. If <code>mygame.label.png</code> is next to it, that image is used as the label.</td></tr>
 <tr><td><code>.lua</code></td><td>Just code. Loads fine, saving turns it into a <code>.r16</code>.</td></tr>
+<tr><td><code>.fnl</code></td><td>Just Fennel code. Same as <code>.lua</code>, saving makes a Fennel <code>.r16</code>.</td></tr>
 </table>
-<p>The screen mode is a line at the top of the <code>.r16</code> file: <code>mode 0</code> (256x224), <code>mode 1</code> (320x180) or <code>mode 2</code> (512x448).</p>
+<p>In a <code>.r16</code> the code sits under <code>__lua__</code> or <code>__fennel__</code>, that's how the cart knows its language. The screen mode is a line at the top of the <code>.r16</code> file: <code>mode 0</code> (256x224), <code>mode 1</code> (320x180) or <code>mode 2</code> (512x448).</p>
 <p>If a cart crashes you get the error on screen. Fix it and save, it reloads by itself.</p>
 
 <h2 id="startup">Startup options</h2>

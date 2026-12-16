@@ -7,7 +7,7 @@ import "rico16:rico"
 cart_name :: proc(path: string) -> string {
 	_, file := path_split(path)
 
-	for ext in ([]string{".r16.png", ".r16", ".lua"}) {
+	for ext in ([]string{".r16.png", ".r16", ".lua", ".fnl"}) {
 		if strings.has_suffix(file, ext) {
 			return strings.trim_suffix(file, ext)
 		}
@@ -22,7 +22,7 @@ cat :: proc(a, b: string) -> string {
 
 is_cart :: proc(path: string) -> bool {
 	lower := strings.to_lower(path, context.temp_allocator)
-	return strings.has_suffix(lower, ".r16") || strings.has_suffix(lower, ".r16.png") || strings.has_suffix(lower, ".lua")
+	return strings.has_suffix(lower, ".r16") || strings.has_suffix(lower, ".r16.png") || strings.has_suffix(lower, ".lua") || strings.has_suffix(lower, ".fnl")
 }
 
 save_path :: proc(path: string) -> string {

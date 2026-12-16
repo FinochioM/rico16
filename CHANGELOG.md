@@ -1,4 +1,18 @@
 # Changelog
+## 0.5.0
+added fennel as the second language for RICO.
+`new` command now takes an argument for the language.
+.fnl files can be loaded as carts.
+better colors in the code editor.
+`t()`/`time()`, seconds since the cart started.
+`clip(x, y, w, h)` to only draw inside a box, calling it without params resets it.
+`stat(n)` cpu used, fps and memory in kb.
+save data with `dset(i,v)`/`dget(i)` 256 numbers per cart, kept in a .sav file.
+F6 takes a screenshot, F8 starts and stop a GIF.
+ctrl+f search command in the code editor.
+labels on the sfx editor.
+fixed rico_is_you error.
+
 ## 0.4.3
 new layout for sfx editor with sprites, following style of sprite and map editors.
 

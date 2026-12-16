@@ -1,4 +1,4 @@
-# RICO-16 cheatsheet (v0.4)
+# RICO-16 cheatsheet (v0.5)
 
 Full docs: https://rico16.com/learn
 
@@ -9,6 +9,14 @@ function _init()   -- once
 function _update() -- 60 times a second
 function _draw()   -- after _update
 ```
+
+```fennel
+(fn _init [])      ; once
+(fn _update [])    ; 60 times a second
+(fn _draw [])      ; after _update
+```
+
+A cart is Lua or Fennel, not both. `new fennel` or a `.fnl` file makes a Fennel cart.
 
 ## graphics
 
@@ -21,6 +29,7 @@ function _draw()   -- after _update
 | `circ(...)` / `circfill(x, y, r, [col])` | circle |
 | `print(s, [x], [y], [col]) -> x` | text, returns where it ended |
 | `camera([x], [y])` | shift everything drawn after it |
+| `clip(x, y, w, h)` / `clip()` | only draw inside a box / reset (`cls` resets it too) |
 
 Colours are 0-15, default 7.
 
@@ -82,9 +91,17 @@ Notes are 0-95, 57 is a-4. Echo is on for sfx that have the echo switch on.
 | 10 | start | enter |
 | 11 | select | right shift |
 
+## system
+
+| | |
+|---|---|
+| `t()` / `time()` | seconds since the cart started |
+| `stat(n)` | 0 cpu used this frame (1 = full), 1 fps, 2 lua memory in KB |
+| `dset(i, v)` / `dget(i)` | save data, 256 numbers (0-255), kept in `<cart>.sav` |
+
 ## shell
 
-`new`, `load <cart>`, `run`, `resume`, `save [name]` (`name.png` saves a png cart),
+`new [lua|fennel]`, `load <cart>`, `run`, `resume`, `save [name]` (`name.png` saves a png cart),
 `export [name]`, `import <file.wav|file.brr> [slot]`, `ls`, `cd [folder]`, `cls`, `help`.
 
 ## keys
@@ -95,6 +112,8 @@ Notes are 0-95, 57 is a-4. Echo is on for sfx that have the echo switch on.
 | F1 F2 F3 F4 | code, sprite, map, sfx editor |
 | ctrl+r / ctrl+s | run / save |
 | ctrl+z / ctrl+y | undo / redo (code, sprite, map, sfx) |
+| ctrl+f | code editor: find, enter = next, esc closes |
+| F6 / F8 | screenshot / start-stop a gif |
 | z s x d c... q 2 w 3 e... | sfx editor: play notes, shift+z / shift+x octave, space plays |
 | tab (running) | try the next screen mode |
 
