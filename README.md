@@ -104,4 +104,5 @@ and input.
 
 ## Licence
 
-MIT. The font is Everyday Slight by VEXED.
+GPLv3 with a game exception, see LICENSE. Your carts and the games you
+export are yours.
