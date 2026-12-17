@@ -18,3 +18,4 @@ Thumbs.db
 .wrangler/
 node_modules/
 .dev.vars
+carts/
