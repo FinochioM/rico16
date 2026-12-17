@@ -39,11 +39,11 @@
 
 <h2 id="welcome">Welcome</h2>
 <p>RICO-16 is a fantasy console, the spiritual successor to PICO-8. Think of it like the SNES was for the NES: same idea, one generation later.</p>
-<p>You write your games (carts) in Lua 5.4 or Fennel and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows or the web.</p>
+<p>You write your games (carts) in Lua 5.4 or Fennel and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows, macOS or the web.</p>
 <p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7 and 16,384 tokens of code.</p>
 
 <h2 id="start">Getting started</h2>
-<p>Download it from <a href="https://efematt.itch.io/rico16">itch.io</a> (Linux and Windows), unzip and run <code>rico16</code> (or <code>rico16.exe</code>). On Linux, <code>bash install_linux.sh</code> adds it to your app menu.</p>
+<p>Download it from <a href="https://efematt.itch.io/rico16">itch.io</a> (Linux, Windows and macOS), unzip and run <code>rico16</code> (or <code>rico16.exe</code>, or <code>RICO-16.app</code> on a Mac). On Linux, <code>bash install_linux.sh</code> adds it to your app menu. On macOS the first launch is blocked once: go to System Settings &gt; Privacy &amp; Security and click Open Anyway. Your carts live in <code>~/Library/Application Support/RICO-16</code>, and <kbd>cmd</kbd> works wherever this page says <kbd>ctrl</kbd>.</p>
 <p>It boots into the shell with a small hello cart already loaded. Try this:</p>
 <pre>run          <span class="muted">-- run the hello cart, arrows move the sprite</span>
 <kbd>esc</kbd>          <span class="muted">-- back to the shell</span>
@@ -85,7 +85,7 @@ end</pre>
 <tr><td>CODE</td><td>Lua 5.4 or Fennel, 16,384 tokens.</td></tr>
 <tr><td>CART</td><td>128 KB: 64 KB compressed for code, sprites and maps plus up to 64 KB of sound RAM. Saved as text (<code>.r16</code>) or as a png (<code>.r16.png</code>).</td></tr>
 <tr><td>SPEED</td><td>60 fps.</td></tr>
-<tr><td>EXPORT</td><td>Linux, Windows and web.</td></tr>
+<tr><td>EXPORT</td><td>Linux, Windows, macOS and web.</td></tr>
 </table>
 
 <h2 id="commands">Shell commands</h2>

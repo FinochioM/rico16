@@ -10,7 +10,7 @@ RICO-16 is a fantasy console. It's like the SNES was for the NES: PICO-8's idea,
 one generation later. You write games in Lua 5.4 or Fennel, make the sprites and maps in
 the built-in editors and save everything as one cart file (or a png).
 
-- Download: https://efematt.itch.io/rico16 (Linux and Windows)
+- Download: https://efematt.itch.io/rico16 (Linux, Windows and macOS)
 - Docs: https://rico16.com/learn
 - Cheatsheet: https://rico16.com/cheatsheet (or [docs/CHEATSHEET.md](docs/CHEATSHEET.md))
 
@@ -26,7 +26,7 @@ the built-in editors and save everything as one cart file (or a png).
 | Input | 4 SNES-style pads: d-pad, A B X Y, L R, start, select |
 | Code | Lua 5.4 or Fennel, 16,384 tokens |
 | Cart | 128 KB (64 KB + 64 KB sound), as text (`.r16`) or png (`.r16.png`) |
-| Export | Linux, Windows, web |
+| Export | Linux, Windows, macOS, web |
 
 ## Quick start
 
@@ -94,6 +94,7 @@ bash scripts/build.sh
 bash scripts/build.sh release
 bash scripts/test.sh
 bash scripts/build.sh release windows
+bash scripts/build.sh release macos
 bash scripts/package.sh
 ```
 

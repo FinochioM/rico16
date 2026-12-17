@@ -1,4 +1,10 @@
 # Changelog
+## 0.6.0
+macos build for both intel and silicon.
+export command now makes games for all 4 platforms
+t, time, clip, stat, dset and dget get the right api color
+
+
 ## 0.5.0
 added fennel as the second language for RICO.
 `new` command now takes an argument for the language.

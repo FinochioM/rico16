@@ -15,7 +15,7 @@ import "rico16:cart"
 #assert(size_of(platform.Pad_State) == size_of(rico.Buttons))
 #assert(platform.MAX_PADS == rico.MAX_PLAYERS)
 
-VERSION :: "0.5.0"
+VERSION :: "0.6.0"
 TITLE :: "RICO-16 v" + VERSION
 
 RICO_BACKEND :: #config(RICO_BACKEND, "sdl3")
