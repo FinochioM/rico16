@@ -13,7 +13,7 @@ HELP := [?]string {
 	"run: run the loaded cart",
 	"resume: go back to the currently running cart",
 	"save [name]: save the cart as .r16 or .r16.png with label",
-	"export [name]: make the game for linux, windows and web",
+	"export [name]: make the game for linux, windows, macos and web",
 	"import <file> [slot]: put a .wav or .brr sample in sound ram",
 	"download [cart]: get a cart out of the web version",
 	"ls: list carts and folders",

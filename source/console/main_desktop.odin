@@ -14,6 +14,10 @@ main :: proc() {
 		return
 	}
 
+	when ODIN_OS == .Darwin {
+		mac_home()
+	}
+
 	pf: platform.Interface = backend
 
 	if png, ok := exported_cart(); ok {

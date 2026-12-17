@@ -43,6 +43,38 @@ if [ "$target" = windows ] && [ "$os" = Linux ]; then
   exit 0
 fi
 
+if [ "$target" = macos ] && [ "$os" = Linux ]; then
+  out="build/$mode-macos"
+  mkdir -p "$out"
+  deps="${MACDEPS:-$HOME/macdeps}"
+  zig="${ZIG:-$(command -v zig || echo "$HOME/zig/zig")}"
+  sign="${RCODESIGN:-$(command -v rcodesign || echo "$HOME/rcodesign/rcodesign")}"
+  if [ ! -x "$zig" ]; then echo "need zig in $zig"; exit 1; fi
+  if [ ! -x "$sign" ]; then echo "need rcodesign in $sign"; exit 1; fi
+  lipo="$(command -v llvm-lipo || ls /usr/lib/llvm-*/bin/llvm-lipo 2>/dev/null | tail -1)"
+  if [ -z "$lipo" ]; then echo "need llvm-lipo (sudo apt install llvm)"; exit 1; fi
+  for f in SDL3.framework/Versions/A/SDL3 lua-aarch64/liblua54.a lua-x86_64/liblua54.a; do
+    if [ ! -f "$deps/$f" ]; then echo "missing $deps/$f"; exit 1; fi
+  done
+  for pair in "aarch64 arm64" "x86_64 amd64"; do
+    set -- $pair
+    odin build source/console -target:darwin_$2 -build-mode:obj $flags -collection:rico16=source -out:"$out/rico16-$2.o"
+    "$zig" cc -target $1-macos.11.0 "$out/rico16-$2.o" "$deps/lua-$1/liblua54.a" -F"$deps" -framework SDL3 \
+      -Wl,-rpath,@executable_path/../Frameworks -Wl,-headerpad_max_install_names -o "$out/rico16-$2"
+  done
+  "$lipo" -create "$out/rico16-arm64" "$out/rico16-amd64" -output "$out/rico16"
+  "$sign" sign "$out/rico16" >/dev/null
+  cp "$deps/SDL3.framework/Versions/A/SDL3" "$out/"
+  rm -rf "$out/SDL3.framework"
+  cp -a "$deps/SDL3.framework" "$out/"
+  rm -rf "$out/SDL3.framework/Headers" "$out/SDL3.framework/Versions/A/Headers"
+  if [ -f assets/icon/icon_256.png ] && command -v png2icns >/dev/null; then
+    png2icns "$out/rico16.icns" assets/icon/icon_256.png >/dev/null
+  fi
+  echo "built $out/rico16"
+  exit 0
+fi
+
 mkdir -p "$out"
 case "$os" in
   Linux)

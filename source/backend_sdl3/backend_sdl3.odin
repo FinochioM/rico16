@@ -110,11 +110,11 @@ process_events :: proc() -> bool {
 				if k, ok:= key_of(e.key.scancode); ok && (!e.key.repeat || k in REPEATS) {
 					pressed += {k}
 				}
-				if e.key.mod & sdl.KMOD_CTRL != {} {
+				if e.key.mod & CTRL_MODS != {} {
 					shortcut_key = shortcut_of(e.key.scancode)
 				}
 			case .TEXT_INPUT:
-				if sdl.GetModState() & sdl.KMOD_CTRL == {} {
+				if sdl.GetModState() & CTRL_MODS == {} {
 					typed_len += copy(typed[typed_len:], string(e.text.text))
 				}
 			case .MOUSE_WHEEL:
@@ -319,11 +319,17 @@ key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 	return {}, false
 }
 
+when ODIN_OS == .Darwin {
+	CTRL_MODS :: sdl.KMOD_CTRL + sdl.KMOD_GUI
+} else {
+	CTRL_MODS :: sdl.KMOD_CTRL
+}
+
 mods :: proc() -> platform.Mods {
 	m := sdl.GetModState()
 	out: platform.Mods
 
-	if m & sdl.KMOD_CTRL != {} {out += {.Ctrl}}
+	if m & CTRL_MODS != {} {out += {.Ctrl}}
 	if m & sdl.KMOD_SHIFT != {} {out += {.Shift}}
 
 	return out

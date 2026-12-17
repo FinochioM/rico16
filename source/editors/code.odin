@@ -29,7 +29,7 @@ API_NAMES := [?]string {
 	"print", "btn", "btnp", "spr", "sprx", "sset", "sget", "sprpal", "pal",
 	"palt", "palset", "map", "mset", "mget", "mapsize", "camera", "mode7",
 	"mode7line", "spoke", "speek", "sslot", "voice", "sfx", "echo", "fget",
-	"fset",
+	"fset", "t", "time", "clip", "stat", "dset", "dget",
 }
 
 FENNEL_KEYWORDS := [?]string {

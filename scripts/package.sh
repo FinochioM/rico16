@@ -40,17 +40,29 @@ fi
 
 bash scripts/build.sh release
 bash scripts/build.sh release windows
+bash scripts/build.sh release macos
 bash scripts/build_web.sh release
 
+app() {
+  c="$1/Contents"
+  mkdir -p "$c/MacOS" "$c/Resources" "$c/Frameworks"
+  cp build/release-macos/rico16 "$c/MacOS/"
+  cp -a build/release-macos/SDL3.framework "$c/Frameworks/"
+  if [ -f build/release-macos/rico16.icns ]; then cp build/release-macos/rico16.icns "$c/Resources/"; fi
+  sed "s/{{version}}/$version/" scripts/Info.plist > "$c/Info.plist"
+}
+
 players() {
-  mkdir -p "$1/export/web" "$1/export/linux" "$1/export/windows"
+  mkdir -p "$1/export/web" "$1/export/linux" "$1/export/windows" "$1/export/macos"
+  cp build/release-macos/rico16 build/release-macos/SDL3 "$1/export/macos/"
+  if [ -f build/release-macos/rico16.icns ]; then cp build/release-macos/rico16.icns "$1/export/macos/"; fi
   cp build/release/web/* "$1/export/web/"
   cp build/release/rico16 build/release/libSDL3.so* "$1/export/linux/"
   cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$1/export/windows/"
 }
 
 check() {
-  for f in export/web/rico16.wasm export/web/index.html export/linux/rico16 export/windows/rico16.exe export/windows/SDL3.dll; do
+  for f in export/web/rico16.wasm export/web/index.html export/linux/rico16 export/windows/rico16.exe export/windows/SDL3.dll export/macos/rico16 export/macos/SDL3; do
     if [ ! -f "$1/$f" ]; then echo "missing $f in $1"; exit 1; fi
   done
 }
@@ -75,16 +87,27 @@ package() {
   rm -rf "$dir" "dist/$name.zip"
   mkdir -p "$dir/carts"
 
-  if [ "$os" = linux ]; then
+  if [ "$os" = macos ]; then
+    res="$dir/RICO-16.app/Contents/Resources"
+    app "$dir/RICO-16.app"
+    mkdir -p "$res/carts"
+    players "$res"
+    check "$res"
+    cp carts/*.r16 "$res/carts/"
+    rmdir "$dir/carts"
+    "${RCODESIGN:-$(command -v rcodesign || echo "$HOME/rcodesign/rcodesign")}" sign "$dir/RICO-16.app" >/dev/null
+  elif [ "$os" = linux ]; then
     cp build/release/rico16 build/release/libSDL3.so* scripts/install_linux.sh "$dir/"
     if [ -f assets/icon/icon_256.png ]; then cp assets/icon/icon_256.png "$dir/"; fi
   else
     cp build/release-windows/rico16.exe build/release-windows/SDL3.dll build/release-windows/lua54.dll "$dir/"
   fi
 
-  players "$dir"
-  check "$dir"
-  cp carts/*.r16 "$dir/carts/"
+  if [ "$os" != macos ]; then
+    players "$dir"
+    check "$dir"
+    cp carts/*.r16 "$dir/carts/"
+  fi
   sed "s/{{version}}/$version/" scripts/readme.txt > "$dir/README.txt"
   cp LICENSE "$dir/LICENSE.txt"
 
@@ -93,8 +116,8 @@ package() {
 }
 
 case "${1:-}" in
-  "") package linux; package windows; itch ;;
-  linux|windows) package "$1" ;;
+  "") package linux; package windows; package macos; itch ;;
+  linux|windows|macos) package "$1" ;;
   itch) itch ;;
-  *) echo "usage: bash scripts/package.sh [linux|windows|itch|web <name>_export/web]"; exit 1 ;;
+  *) echo "usage: bash scripts/package.sh [linux|windows|macos|itch|web <name>_export/web]"; exit 1 ;;
 esac
