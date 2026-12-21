@@ -19,6 +19,15 @@ game: player.Player
 rom: []byte
 loaded: bool
 
+started: bool
+sram: [rico.SAVE_SLOTS * 4]byte
+
+AUDIO_MAX :: rico.SAMPLE_RATE / 60 + 1
+
+mix_buf: [AUDIO_MAX * 2]f32
+pcm: [AUDIO_MAX * 2]i16
+audio_frac: int
+
 @(export)
 retro_api_version :: proc "c" () -> c.uint {
 	return API_VERSION
@@ -69,7 +78,7 @@ retro_get_system_info :: proc "c" (info: ^System_Info) {
 	info^ = {
 		library_name = "RICO-16",
 		library_version = "0.7.0",
-		valid_extensions = "png",
+		valid_extensions = "png|r16",
 		need_fullpath = false,
 		block_extract = false,
 	}
@@ -112,7 +121,9 @@ retro_load_game :: proc "c" (info: ^Game_Info) -> bool {
 	}
 
 	rom = slice.clone(([^]byte)(info.data)[:info.size])
+	sram = {}
 	loaded = player.load(&game, rom, "cart", nil, nil)
+	started = false
 	return loaded
 }
 
@@ -131,6 +142,7 @@ retro_unload_game :: proc "c" () {
 
 	game = {}
 	loaded = false
+	started = false
 	delete(rom)
 	rom = nil
 }
@@ -143,12 +155,14 @@ retro_reset :: proc "c" () {
 		return
 	}
 
-	save := slice.clone(rico.save_bytes(game.mem))
-	defer delete(save)
+	restart()
+}
 
+restart :: proc() {
 	player.stop(&game)
 	game = {}
-	loaded = player.load(&game, rom, "cart", save, nil)
+	loaded = player.load(&game, rom, "cart", sram[:], nil)
+	audio_frac = 0
 }
 
 @(export)
@@ -157,6 +171,11 @@ retro_run :: proc "c" () {
 
 	if !loaded {
 		return
+	}
+
+	if !started {
+		restart()
+		started = true
 	}
 
 	start := time.tick_now()
@@ -174,12 +193,27 @@ retro_run :: proc "c" () {
 	player.update(&game, pads)
 	player.draw(&game)
 
+	if game.mem.save.dirty {
+		copy(sram[:], rico.save_bytes(game.mem))
+		game.mem.save.dirty = false
+	}
+
 	now := f64(time.tick_now()._nsec) / 1e9
 	rico.count_frame(game.mem, time.duration_seconds(time.tick_since(start)), now)
 
 	w, h := rico.screen_size(game.mem)
 	rico.to_rgb(game.mem, game.pixels)
 	video_refresh(raw_data(game.pixels), c.uint(w), c.uint(h), c.size_t(w * 4))
+
+	audio_frac += rico.SAMPLE_RATE
+	n := audio_frac / 60
+	audio_frac -= n * 60
+
+	rico.mix(game.mem, mix_buf[:n * 2])
+	for v, i in mix_buf[:n * 2] {
+		pcm[i] = i16(v * 32767)
+	}
+	audio_batch(raw_data(pcm[:]), c.size_t(n))
 
 	free_all(context.temp_allocator)
 }
@@ -214,10 +248,18 @@ retro_cheat_set :: proc "c" (index: c.uint, enabled: bool, code: cstring) {
 
 @(export)
 retro_get_memory_data :: proc "c" (id: c.uint) -> rawptr {
-	return nil
+	if id != MEMORY_SAVE_RAM {
+		return nil
+	}
+
+	return raw_data(sram[:])
 }
 
 @(export)
 retro_get_memory_size :: proc "c" (id: c.uint) -> c.size_t {
-	return 0
+	if id != MEMORY_SAVE_RAM {
+		return 0
+	}
+
+	return len(sram)
 }

@@ -8,6 +8,7 @@ DEVICE_JOYPAD :: 1
 ENVIRONMENT_SET_PIXEL_FORMAT :: 10
 PIXEL_FORMAT_XRGB8888 :: 1
 REGION_NTSC :: 0
+MEMORY_SAVE_RAM :: 0
 
 System_Info :: struct {
     library_name: cstring,

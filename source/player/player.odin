@@ -40,6 +40,15 @@ load :: proc(p: ^Player, png: []byte, name: string, save: []byte, stop: luabind.
 	rico.init(p.mem, .Standard)
 
 	code, err := cart.read_png(p.mem, png)
+
+	if err == .Not_A_Png {
+		ok: bool
+		code, ok = cart.read(p.mem, string(png))
+		if ok {
+			err = .None
+		}
+	}
+
 	if err != .None {
 		log.errorf("%s: %v", name, err)
 		return false
