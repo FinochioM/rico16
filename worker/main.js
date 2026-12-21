@@ -225,7 +225,7 @@ function redirect(to) {
   return new Response(null, { status: 303, headers: { "Location": to } })
 }
 
-const STATIC_PAGES = ["/learn", "/cheatsheet", "/about", "/rules", "/privacy"]
+const STATIC_PAGES = ["/learn", "/learn/shell", "/learn/code", "/learn/sprite", "/learn/map", "/learn/sfx", "/cheatsheet", "/about", "/rules", "/privacy"]
 
 function navInner(user) {
   let account = `<a href="/login">Log in</a><a href="/register">Register</a>`

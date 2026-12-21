@@ -18,17 +18,17 @@
 
 <main class="wrap">
 <h1>RICO-16</h1>
-<p class="muted">v0.4 &middot; this page is for v0.4, things will change</p>
+<p class="muted">v0.6</p>
 
 <ul class="toc">
   <li><a href="#welcome">Welcome</a></li>
-  <li><a href="#start">Getting started</a></li>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#editors">Editors</a></li>
   <li><a href="#spec">Specification</a></li>
   <li><a href="#commands">Shell commands</a></li>
   <li><a href="#api">API functions</a></li>
   <li><a href="#buttons">Button IDs</a></li>
   <li><a href="#hotkeys">Hotkeys</a></li>
-  <li><a href="#editors">Editors</a></li>
   <li><a href="#good">Good to know</a></li>
   <li><a href="#color">How colour works</a></li>
   <li><a href="#tokens">Tokens</a></li>
@@ -38,41 +38,28 @@
 </ul>
 
 <h2 id="welcome">Welcome</h2>
-<p>RICO-16 is a fantasy console, the spiritual successor to PICO-8. Think of it like the SNES was for the NES: same idea, one generation later.</p>
-<p>You write your games (carts) in Lua 5.4 or Fennel and make the sprites and maps in the built-in editors. A cart is one file you can share, or a png with a label on it. When it's done you can export it as a game for Linux, Windows, macOS or the web.</p>
-<p>The limits are part of the fun: 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers, Mode 7 and 16,384 tokens of code.</p>
+<p>RICO-16 is a fantasy console for making, playing and sharing small games. It is the spiritual successor to PICO-8, one generation later, the way the SNES followed the NES.</p>
+<p>It has built-in tools for everything a game needs: a shell, a code editor, a sprite editor, a map editor and an sfx editor. Games are called carts and are written in Lua 5.4 or Fennel. A cart is a single file, as text or as a png with a label, and can be exported as a standalone game for Linux, Windows, macOS and the web.</p>
+<p>Games are made within fixed limits: a 256x224 screen, 16 palettes of 16 colours, 512 sprites of 16x16, 4 map layers with Mode 7, an 8-voice sound chip and 16,384 tokens of code.</p>
 
-<h2 id="start">Getting started</h2>
-<p>Download it from <a href="https://efematt.itch.io/rico16">itch.io</a> (Linux, Windows and macOS), unzip and run <code>rico16</code> (or <code>rico16.exe</code>, or <code>RICO-16.app</code> on a Mac). On Linux, <code>bash install_linux.sh</code> adds it to your app menu. On macOS the first launch is blocked once: go to System Settings &gt; Privacy &amp; Security and click Open Anyway. Your carts live in <code>~/Library/Application Support/RICO-16</code>, and <kbd>cmd</kbd> works wherever this page says <kbd>ctrl</kbd>.</p>
-<p>It boots into the shell with a small hello cart already loaded. Try this:</p>
-<pre>run          <span class="muted">-- run the hello cart, arrows move the sprite</span>
-<kbd>esc</kbd>          <span class="muted">-- back to the shell</span>
-<kbd>esc</kbd>          <span class="muted">-- open the editors, the code is there</span>
-<kbd>ctrl+r</kbd>       <span class="muted">-- run it again from the editor</span>
-save mygame  <span class="muted">-- saves mygame.r16</span></pre>
-<p>This is the hello cart:</p>
-<pre>function _init()
-  x = 120
-  y = 100
-end
-
-function _update()
-  if btn(0) then x = x - 1 end
-  if btn(1) then x = x + 1 end
-end
-
-function _draw()
-  cls(4)
-  print("hello rico", 106, 80, 1)
-  spr(0, x, y)
-end</pre>
-<p>A cart can have three functions, all optional:</p>
-<table class="api">
-<tr><td><code class="fn">_init()</code></td><td>Called once when the cart starts.</td></tr>
-<tr><td><code class="fn">_update()</code></td><td>Called 60 times a second. Read buttons and move things here.</td></tr>
-<tr><td><code class="fn">_draw()</code></td><td>Called after <code>_update</code>, draw everything here.</td></tr>
+<h2 id="install">Install</h2>
+<p>RICO-16 is available on <a href="https://efematt.itch.io/rico16">itch.io</a> for Linux, Windows and macOS, and runs in the browser.</p>
+<table>
+<tr><td>Linux</td><td>Unzip and run <code>rico16</code>. <code>install_linux.sh</code> adds it to the app menu.</td></tr>
+<tr><td>Windows</td><td>Unzip and run <code>rico16.exe</code>.</td></tr>
+<tr><td>macOS</td><td>Unzip and open <code>RICO-16.app</code>. The first launch has to be allowed in System Settings &gt; Privacy &amp; Security. <kbd>cmd</kbd> replaces <kbd>ctrl</kbd> in all hotkeys.</td></tr>
 </table>
-<p>You don't have to use the built-in code editor. Load a <code>.lua</code>, <code>.fnl</code> or <code>.r16</code> file, edit it in your own editor and save: RICO-16 notices and reloads it (and restarts it if it was running).</p>
+<p>The console starts in the shell. <code>new</code> creates a hello cart and <code>run</code> runs it. <kbd>esc</kbd> opens the editors.</p>
+
+<h2 id="editors">Editors</h2>
+<table>
+<tr><th>Key</th><th>Editor</th><th>Description</th></tr>
+<tr><td></td><td><a href="/learn/shell">Shell</a></td><td>Load, run, save and export carts.</td></tr>
+<tr><td><kbd>F1</kbd></td><td><a href="/learn/code">Code</a></td><td>Lua or Fennel code, token count.</td></tr>
+<tr><td><kbd>F2</kbd></td><td><a href="/learn/sprite">Sprite</a></td><td>512 sprites, palettes and flags.</td></tr>
+<tr><td><kbd>F3</kbd></td><td><a href="/learn/map">Map</a></td><td>4 layers of tiles.</td></tr>
+<tr><td><kbd>F4</kbd></td><td><a href="/learn/sfx">SFX</a></td><td>64 sfx, 32 sample slots, envelope and echo.</td></tr>
+</table>
 
 <h2 id="spec">Specification</h2>
 <table class="spec">
@@ -100,6 +87,7 @@ end</pre>
 <tr><td><code>save</code></td><td>Save the cart. No name saves over the current file. End the name in <code>.png</code> to save a png cart with a label (Hotkey: <kbd>ctrl+s</kbd> in the editors).</td><td><code>save [name]</code><br><code>save [name.r16.png]</code></td></tr>
 <tr><td><code>export</code></td><td>Make a standalone game in <code>&lt;name&gt;_export/</code> for the computer you're on, plus a web version if the web player is next to rico16.</td><td><code>export [name]</code></td></tr>
 <tr><td><code>import</code></td><td>Put a <code>.wav</code> or <code>.brr</code> sample in sound RAM, in the first free slot or the one you give. You can also drop the file on the window.</td><td><code>import &lt;file&gt; [slot]</code></td></tr>
+<tr><td><code>download</code></td><td>Browser only. Download a cart.</td><td><code>download [cart]</code></td></tr>
 <tr><td><code>ls</code></td><td>List carts and folders here.</td><td><code>ls</code></td></tr>
 <tr><td><code>cd</code></td><td>Change folder. No folder prints where you are.</td><td><code>cd [folder]</code><br><code>cd ..</code></td></tr>
 <tr><td><code>cls</code></td><td>Clear the shell.</td><td><code>cls</code></td></tr>
@@ -165,7 +153,7 @@ end</pre>
 <tr><td><code class="fn">spoke(addr, v)</code></td><td>Write a byte to sound RAM (0-65535).</td></tr>
 <tr><td><code class="fn">speek(addr) -&gt; v</code></td><td>Read a byte from sound RAM.</td></tr>
 </table>
-<p>Notes go from 0 to 95, 57 is a-4. You make samples and sfx in the sfx editor (<kbd>F4</kbd>), they're saved with the cart.</p>
+<p>Notes go from 0 to 95, 57 is a-4. Samples and sfx are made in the <a href="/learn/sfx">sfx editor</a> (<kbd>F4</kbd>), they're saved with the cart.</p>
 
 <h3>Input</h3>
 <table class="api">
@@ -185,7 +173,7 @@ end</pre>
 <h3>Lua</h3>
 <p>You get Lua 5.4 with <code>table</code>, <code>string</code>, <code>math</code>, <code>coroutine</code> and <code>utf8</code>. No <code>io</code>, <code>os</code> or <code>require</code>. <code>print</code> is the RICO-16 one (it draws). Use <code>math.random</code> for random numbers and <code>//</code> for integer division.</p>
 
-<h3>Fennel</h3>
+<h3 id="fennel">Fennel</h3>
 <p>A cart can also be written in <a href="https://fennel-lang.org">Fennel</a>, a small Lisp that turns into Lua. A cart is Lua or Fennel, never both: <code>new fennel</code> starts a Fennel cart and a <code>.fnl</code> file loads as one. Every API function works the same, <code>spr(0, x, y)</code> becomes <code>(spr 0 x y)</code>, and you still write <code>_init</code>, <code>_update</code> and <code>_draw</code>:</p>
 <pre>(var x 120)
 (var y 100)
@@ -232,76 +220,6 @@ end</pre>
 <tr><td><kbd>F8</kbd></td><td>Start / stop recording a gif (2x size, stops by itself after 10 seconds). In the browser both get downloaded.</td></tr>
 </table>
 
-<h2 id="editors">Editors</h2>
-<h3>Code</h3>
-<table>
-<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd> (or <kbd>ctrl+shift+z</kbd>)</td><td>Undo / redo</td></tr>
-<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd></td><td>Copy, cut, paste</td></tr>
-<tr><td><kbd>ctrl+a</kbd></td><td>Select all</td></tr>
-<tr><td><kbd>shift</kbd> + arrows, mouse drag</td><td>Select</td></tr>
-<tr><td><kbd>home</kbd> / <kbd>end</kbd></td><td>Start / end of the line (with <kbd>ctrl</kbd>: of the file)</td></tr>
-<tr><td><kbd>page up</kbd> / <kbd>page down</kbd></td><td>Scroll a screen</td></tr>
-<tr><td><kbd>ctrl+f</kbd></td><td>Find. Type to jump to the first match (upper / lower case doesn't matter), <kbd>enter</kbd> for the next one, <kbd>esc</kbd> to close. A selected word is searched right away</td></tr>
-</table>
-<p>The status bar shows the line and how many tokens you've used.</p>
-<h3>Sprite</h3>
-<p>The bar at the top has the canvas size (16, 32, 64), brush size (1-4), mirror x / y, grid, flip h, flip v, rotate, and the preview and flags buttons. Tools are on the left (pen, fill, eraser, select), then the r g b sliders of the picked colour. The canvas is in the middle, the colours, the palette and the page buttons on the right, the sheet at the bottom.</p>
-<p>The preview is a small window inside the canvas that shows the sprite at its real size. Drag it by its title bar, close it with its x or turn it on / off with the preview button. The flags button opens a small window with the 8 flags.</p>
-<p>The canvas can show 1, 2x2 or 4x4 sprites (16, 32 or 64 pixels), so you can draw something big in one go. Everything you do works on the whole block.</p>
-<table>
-<tr><td>left click</td><td>Use the tool</td></tr>
-<tr><td>right click</td><td>Pick the colour under the mouse</td></tr>
-<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Pen, fill, eraser, select</td></tr>
-<tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Brush size down / up (1-4)</td></tr>
-<tr><td><kbd>shift</kbd>+click</td><td>Pen / eraser: line from the last point</td></tr>
-<tr><td><kbd>ctrl</kbd>+click with fill</td><td>Replace that colour everywhere on the canvas</td></tr>
-<tr><td><kbd>x</kbd> / <kbd>y</kbd></td><td>Mirror what you draw on x / y</td></tr>
-<tr><td><kbd>g</kbd></td><td>Grid between the sprites on / off</td></tr>
-<tr><td>wheel on the canvas, <kbd>-</kbd> / <kbd>=</kbd></td><td>Canvas size 64 / 32 / 16</td></tr>
-<tr><td>select tool</td><td>Drag a box, then drag it to move it</td></tr>
-<tr><td>arrows</td><td>Nudge the selection. With nothing selected: previous / next sprite (up and down jump a row)</td></tr>
-<tr><td><kbd>shift</kbd>+arrows</td><td>Wrap-shift by 1 pixel (what goes out comes back on the other side), good for tiles</td></tr>
-<tr><td><kbd>h</kbd> <kbd>v</kbd> <kbd>r</kbd></td><td>Flip h, flip v, rotate 90&deg;. On the selection, or the whole canvas if nothing is selected</td></tr>
-<tr><td><kbd>ctrl+a</kbd></td><td>Select all</td></tr>
-<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd></td><td>Copy, cut, paste. It pastes where the mouse is and colour 0 is see-through. With nothing selected it copies the whole canvas with the palettes</td></tr>
-<tr><td><kbd>delete</kbd></td><td>Clear the selection, or the whole canvas</td></tr>
-<tr><td><code>pal - +</code></td><td>Change the palette of the sprites on the canvas</td></tr>
-<tr><td>r g b sliders</td><td>Change the picked colour in that palette, 0-31 per channel. Drag them, or use the wheel for 1 at a time. The status bar shows the values</td></tr>
-<tr><td>flags window</td><td>Turn a flag (0-7) on / off for the sprites on the canvas, read them with <code>fget</code>. Click outside it to close it</td></tr>
-<tr><td>sheet</td><td>Click a sprite, or drag to pick a 2x2 / 4x4 block. Wheel or the page buttons change the page (64 sprites each)</td></tr>
-</table>
-<h3>Map</h3>
-<table>
-<tr><td>left click</td><td>Use the tool: pen puts the selected sprite (or the whole block you picked), fill fills the area, eraser clears tiles</td></tr>
-<tr><td>right click</td><td>Pick the sprite under the mouse</td></tr>
-<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Pen, fill, eraser</td></tr>
-<tr><td>arrows, middle drag</td><td>Scroll</td></tr>
-<tr><td>wheel on the map</td><td>Zoom out / in (16, 8 or 4 pixels per tile)</td></tr>
-<tr><td>layer 0-3</td><td>Pick the layer you're editing. All 4 layers are drawn</td></tr>
-<tr><td>solo, <kbd>s</kbd></td><td>Only show the layer you're editing</td></tr>
-<tr><td>grid, <kbd>g</kbd></td><td>Dots on the tile corners on / off</td></tr>
-<tr><td>sheet</td><td>Shows 3 rows, the wheel scrolls it one row at a time</td></tr>
-</table>
-<p>Tile 0 is the empty tile, so pick a sprite in the sheet before you paint.</p>
-<h3>Sfx</h3>
-<p>Every sfx is 32 steps with 4 rows: volume, arp (semitones up), pitch (fine) and src (which sample slot, or noise). Each row has its own loop. Speed sets how many frames a step lasts.</p>
-<table>
-<tr><td>left click / drag</td><td>Draw the rows, pick an sfx or a sample slot</td></tr>
-<tr><td><kbd>z s x d c v</kbd>... / <kbd>q 2 w 3 e</kbd>...</td><td>Play notes (two octaves), the note you play becomes the base note</td></tr>
-<tr><td><kbd>shift+z</kbd> / <kbd>shift+x</kbd></td><td>Octave down / up</td></tr>
-<tr><td><kbd>space</kbd>, play / stop</td><td>Play the sfx, stop it</td></tr>
-<tr><td><kbd>left</kbd> / <kbd>right</kbd>, the arrows at the top</td><td>Previous / next sfx</td></tr>
-<tr><td>vol / src</td><td>Which row the big grid edits: volume, or src (which sample slot plays on each step)</td></tr>
-<tr><td>down, x16</td><td>The arp goes down instead of up, the pitch row moves in big steps</td></tr>
-<tr><td><kbd>ctrl+c</kbd> <kbd>ctrl+x</kbd> <kbd>ctrl+v</kbd>, <kbd>delete</kbd></td><td>Copy, cut, paste, clear an sfx</td></tr>
-<tr><td>sq saw tri sin</td><td>Make a 32-sample wave in the slot, then draw it with the mouse</td></tr>
-<tr><td>root, loop</td><td>The slot's root note, and whether the sample loops (click the sample to set the loop point)</td></tr>
-<tr><td>env / echo</td><td>ADSR envelope of the sfx, or the cart's echo (dly, fb, vol, fir)</td></tr>
-<tr><td>pan, nz, echo</td><td>Pan of the sfx, noise rate, and whether it goes through the echo</td></tr>
-<tr><td>sliders</td><td>Speed, loops, pan, nz, envelope and echo values are sliders: drag them or use the wheel. The status bar shows the value</td></tr>
-</table>
-<p>Drop a <code>.wav</code> or <code>.brr</code> file on the window to put it in the current slot. The bar at the top right of the sample panel is sound RAM: samples from the left, echo from the right.</p>
-
 <h2 id="good">Good to know</h2>
 <p>Things that work a bit differently than you might expect.</p>
 <h3>Sound</h3>
@@ -315,6 +233,7 @@ end</pre>
 <li>Flags and map tiles point at sprite numbers. If you move a drawing to another spot in the sheet, its flags stay on the old number and the tiles already on the map still show the old number.</li>
 <li><code>map(layer, x, y)</code> repeats the layer past its size, so it always fills the screen. Use <code>mapsize</code> to make a layer smaller.</li>
 <li>Tile 0 is the empty tile and colour 0 is transparent, in the editors and in your game.</li>
+<li>A click on the sheet keeps the last block size (1, 2x2 or 4x4). In the map editor, right click on an empty tile goes back to a single tile.</li>
 </ul>
 <h3>Running a cart</h3>
 <ul>

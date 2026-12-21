@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite editor - RICO-16</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<p class="crumb"><a href="/learn">Learn</a> / Sprite editor</p>
+<h1>Sprite editor</h1>
+<p>The sprite editor draws the 512 sprites of a cart. Sprites are 16x16 pixels and are used by <code>spr</code>, <code>sprx</code> and as tiles in the <a href="/learn/map">map editor</a>. Open it with <kbd>F2</kbd>.</p>
+
+<ul class="toc">
+  <li><a href="#sheet">Sprite sheet</a></li>
+  <li><a href="#layout">Layout</a></li>
+  <li><a href="#canvas">Canvas size</a></li>
+  <li><a href="#tools">Tools</a></li>
+  <li><a href="#select">Selection</a></li>
+  <li><a href="#colour">Colours and palettes</a></li>
+  <li><a href="#flags">Flags</a></li>
+  <li><a href="#code">Drawing sprites</a></li>
+  <li><a href="#notes">Notes and limits</a></li>
+  <li><a href="#keys">Hotkeys</a></li>
+</ul>
+
+<h2 id="sheet">Sprite sheet</h2>
+<p>All sprites are on one sheet of 256x512 pixels, 16 sprites per row. Sprite <code>n</code> is at column <code>n % 16</code> and row <code>n // 16</code>, so the sprite to its right is <code>n + 1</code> and the one below is <code>n + 16</code>. The sheet is shown in 8 pages of 64 sprites.</p>
+<p>Each pixel is a colour index, 0-15. Each sprite uses one of the 16 palettes to turn indexes into colours. Colour 0 is transparent.</p>
+
+<h2 id="layout">Layout</h2>
+<figure class="fig"><div class="annot">
+<img src="/img/learn/sprite-01.png" alt="The sprite editor with numbered parts">
+  <b style="left:5.5%;top:6.2%">1</b>
+  <b style="left:25.8%;top:6.2%">2</b>
+  <b style="left:41.4%;top:6.2%">3</b>
+  <b style="left:50.0%;top:6.2%">4</b>
+  <b style="left:60.9%;top:6.2%">5</b>
+  <b style="left:72.7%;top:6.2%">6</b>
+  <b style="left:2.7%;top:21.4%">7</b>
+  <b style="left:14.5%;top:20.1%">8</b>
+  <b style="left:26.0%;top:60.0%">9</b>
+  <b style="left:51.6%;top:16.1%">10</b>
+  <b style="left:86.7%;top:21.4%">11</b>
+  <b style="left:86.7%;top:42.0%">12</b>
+  <b style="left:86.7%;top:52.2%">13</b>
+  <b style="left:43.0%;top:72.3%">14</b>
+  <b style="left:15.6%;top:97.3%">15</b>
+</div>
+<figcaption>Sprite 0 in the sprite editor.</figcaption>
+</figure>
+<table>
+<tr><th>#</th><th>Part</th><th>Description</th></tr>
+<tr><td>1</td><td>canvas size</td><td>16, 32 or 64 pixels (1, 2x2 or 4x4 sprites).</td></tr>
+<tr><td>2</td><td>brush</td><td>Brush size, 1-4 pixels.</td></tr>
+<tr><td>3</td><td>mirror x, y</td><td>Mirror drawing on the x or y axis.</td></tr>
+<tr><td>4</td><td>grid</td><td>Lines between sprites on the canvas.</td></tr>
+<tr><td>5</td><td>flip h, flip v, rotate</td><td>Transform the selection or the canvas.</td></tr>
+<tr><td>6</td><td>preview, flags</td><td>Show the preview window, open the flags window.</td></tr>
+<tr><td>7</td><td>tools</td><td>Pen, fill, eraser, select.</td></tr>
+<tr><td>8</td><td>colour, r g b</td><td>Current colour and its red, green and blue values (0-31).</td></tr>
+<tr><td>9</td><td>canvas</td><td>The sprite or block being edited.</td></tr>
+<tr><td>10</td><td>preview</td><td>The canvas at real size. Can be dragged by its title bar.</td></tr>
+<tr><td>11</td><td>colours</td><td>The 16 colours of the current palette.</td></tr>
+<tr><td>12</td><td>pal - +</td><td>Palette of the sprites on the canvas.</td></tr>
+<tr><td>13</td><td>pages</td><td>Sheet pages, 64 sprites each.</td></tr>
+<tr><td>14</td><td>sheet</td><td>Click a sprite to edit it, drag to pick a block.</td></tr>
+<tr><td>15</td><td>status bar</td><td>Sprite number, canvas size, pixel position and colour.</td></tr>
+</table>
+
+<h2 id="canvas">Canvas size</h2>
+<p>The canvas shows 1, 2x2 or 4x4 sprites. Every tool and transform works on the whole block. Dragging over 2 sprites on the sheet picks a 2x2 block, over 3 or more a 4x4 block. The block size is kept when a single sprite is clicked.</p>
+<figure class="fig"><img src="/img/learn/sprite-tools.gif" alt="Picking sprites, rotating, undo and a 32x32 block with the grid"><figcaption>Rotate, undo, then a 2x2 block with the grid on.</figcaption></figure>
+<figure class="fig"><img src="/img/learn/sprite-02-block.png" alt="A 2x2 block on the canvas"><figcaption>Sprites 1, 2, 17 and 18 as one 32x32 block.</figcaption></figure>
+
+<h2 id="tools">Tools</h2>
+<table>
+<tr><td>pen</td><td>Draws with the brush. <kbd>shift</kbd>+click draws a line from the last point.</td></tr>
+<tr><td>fill</td><td>Fills an area of one colour. <kbd>ctrl</kbd>+click replaces that colour on the whole canvas.</td></tr>
+<tr><td>eraser</td><td>Draws colour 0.</td></tr>
+<tr><td>select</td><td>Drags a selection box. Dragging inside the box moves its contents.</td></tr>
+</table>
+<p>Right click on the canvas picks the colour under the mouse.</p>
+
+<h2 id="select">Selection</h2>
+<p>Copy, cut and paste work on the selection, or on the whole canvas with its palettes when nothing is selected. Paste puts the clipboard at the mouse position and treats colour 0 as transparent. Arrows move the selection by one pixel, <kbd>shift</kbd>+arrows wrap the canvas by one pixel.</p>
+
+<h2 id="colour">Colours and palettes</h2>
+<p>There are 16 palettes of 16 colours. All of them start as the RICO palette. Each sprite has a palette number, set with pal - + or <code>sprpal</code>. The r g b sliders change the current colour of the current palette, with 0-31 per channel (15-bit colour). See <a href="/learn#color">How colour works</a>.</p>
+
+<h2 id="flags">Flags</h2>
+<p>Each sprite has 8 flags (0-7), on or off. They have no meaning in the console. A cart reads them with <code>fget</code>, for example to mark solid tiles. The flags window sets them for the sprites on the canvas.</p>
+<figure class="fig"><img src="/img/learn/sprite-03-flags.png" alt="The flags window"><figcaption>Flags window.</figcaption></figure>
+<pre>if fget(mget(0, x // 16, y // 16), 0) then
+  -- solid tile
+end</pre>
+
+<h2 id="code">Drawing sprites</h2>
+<table class="api">
+<tr><td><code class="fn">spr(n, x, y, [flip_x], [flip_y])</code></td><td>Draw sprite <code>n</code> with its top left corner at <code>x, y</code>.</td></tr>
+<tr><td><code class="fn">sprx(n, cx, cy, [angle], [sx], [sy])</code></td><td>Draw sprite <code>n</code> rotated and scaled, centred on <code>cx, cy</code>. <code>angle</code> is in turns.</td></tr>
+</table>
+<p>A 32x32 block is drawn as four sprites:</p>
+<pre>spr(2, x, y)
+spr(3, x + 16, y)
+spr(18, x, y + 16)
+spr(19, x + 16, y + 16)</pre>
+<p>Two-frame animation with sprites 1 and 2, 8 frames per second:</p>
+<pre>spr(1 + (t() * 8 // 1) % 2, x, y)</pre>
+
+<h2 id="notes">Notes and limits</h2>
+<ul>
+<li>Colour 0 is transparent in sprites and maps. <code>palt</code> changes this.</li>
+<li>Sprite 0 is the empty tile in maps.</li>
+<li>Flags and map tiles refer to sprite numbers. Moving a drawing on the sheet does not move its flags or update the map.</li>
+<li><code>sset</code>, <code>fset</code> and <code>palset</code> change the running cart only, not the cart in the editor.</li>
+</ul>
+
+<h2 id="keys">Hotkeys</h2>
+<table>
+<tr><th>Keys</th><th>Description</th></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Pen, fill, eraser, select.</td></tr>
+<tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Brush size down / up.</td></tr>
+<tr><td><kbd>-</kbd> / <kbd>=</kbd>, mouse wheel</td><td>Larger / smaller block on the canvas.</td></tr>
+<tr><td><kbd>x</kbd> / <kbd>y</kbd></td><td>Mirror x / y.</td></tr>
+<tr><td><kbd>g</kbd></td><td>Grid.</td></tr>
+<tr><td><kbd>h</kbd> <kbd>v</kbd> <kbd>r</kbd></td><td>Flip horizontally, flip vertically, rotate 90&deg;.</td></tr>
+<tr><td>arrows</td><td>Move the selection. With no selection, previous / next sprite.</td></tr>
+<tr><td><kbd>shift</kbd>+arrows</td><td>Wrap the canvas by 1 pixel.</td></tr>
+<tr><td><kbd>ctrl+a</kbd></td><td>Select all.</td></tr>
+<tr><td><kbd>ctrl+c</kbd> / <kbd>ctrl+x</kbd> / <kbd>ctrl+v</kbd></td><td>Copy, cut, paste.</td></tr>
+<tr><td><kbd>delete</kbd></td><td>Clear the selection or the canvas.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo.</td></tr>
+<tr><td>right click</td><td>Pick colour.</td></tr>
+<tr><td>mouse wheel on the sheet</td><td>Change page.</td></tr>
+</table>
+
+<div class="pager">
+  <a href="/learn/code">&larr; Code editor</a>
+  <a href="/learn/map">Map editor &rarr;</a>
+</div>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>

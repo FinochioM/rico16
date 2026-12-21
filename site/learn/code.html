@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code editor - RICO-16</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<p class="crumb"><a href="/learn">Learn</a> / Code editor</p>
+<h1>Code editor</h1>
+<p>The code editor holds the code of the cart, in Lua 5.4 or <a href="/learn#fennel">Fennel</a>. Open it with <kbd>F1</kbd>. The status bar shows the current line and the number of tokens used.</p>
+
+<figure class="fig"><img src="/img/learn/code-01.png" alt="The code editor"><figcaption>Code editor.</figcaption></figure>
+
+<ul class="toc">
+  <li><a href="#callbacks">Callbacks</a></li>
+  <li><a href="#editing">Editing</a></li>
+  <li><a href="#errors">Errors</a></li>
+  <li><a href="#tokens">Tokens</a></li>
+  <li><a href="#external">External editors</a></li>
+  <li><a href="#example">Example</a></li>
+  <li><a href="#keys">Hotkeys</a></li>
+</ul>
+
+<h2 id="callbacks">Callbacks</h2>
+<p>A cart defines up to three functions, all optional. The console calls them.</p>
+<table class="api">
+<tr><td><code class="fn">_init()</code></td><td>Called once when the cart starts.</td></tr>
+<tr><td><code class="fn">_update()</code></td><td>Called 60 times per second. Game logic and input go here.</td></tr>
+<tr><td><code class="fn">_draw()</code></td><td>Called after each <code>_update</code>. Drawing goes here.</td></tr>
+</table>
+<p>This is the cart made by <code>new</code>:</p>
+<pre>function _init()
+  x = 120
+  y = 100
+end
+
+function _update()
+  if btn(0) then x = x - 1 end
+  if btn(1) then x = x + 1 end
+end
+
+function _draw()
+  cls(4)
+  print("hello rico", 106, 80, 1)
+  spr(0, x, y)
+end</pre>
+
+<h2 id="editing">Editing</h2>
+<p>Keywords, numbers, strings and comments are coloured. <kbd>enter</kbd> keeps the indentation of the previous line. Copy and paste use the system clipboard.</p>
+<p><kbd>ctrl+f</kbd> opens find in the status bar. The cursor jumps to the first match while typing, <kbd>enter</kbd> goes to the next one and <kbd>esc</kbd> closes it. Selected text is searched at once.</p>
+<figure class="fig"><img src="/img/learn/code-02-find.png" alt="Find in the code editor"><figcaption>Find, first of 3 matches.</figcaption></figure>
+
+<h2 id="errors">Errors</h2>
+<p>When a cart fails, the console shows the error and its line. <kbd>esc</kbd> stops a running cart, also inside an endless loop. <code>stat(0)</code> returns the CPU used by the last frame, where 1 is the whole frame.</p>
+
+<h2 id="tokens">Tokens</h2>
+<p>Code is limited to 16,384 tokens. Names, numbers, strings and operators count as one token each. Comments, whitespace, <code>end</code>, <code>local</code>, commas, dots, semicolons, colons and closing brackets are free.</p>
+
+<h2 id="external">External editors</h2>
+<p>A <code>.lua</code>, <code>.fnl</code> or <code>.r16</code> file can be edited in any text editor. When the loaded file changes on disk, the console reloads it and restarts it if it was running.</p>
+
+<h2 id="example">Example</h2>
+<p>Catch the falling ball. Uses sprite 0 of a new cart and sfx 0.</p>
+<pre>function _init()
+  px = 120
+  score = 0
+  drop()
+end
+
+function drop()
+  sx = math.random(8, 248)
+  sy = -8
+end
+
+function _update()
+  if btn(0) then px = px - 2 end
+  if btn(1) then px = px + 2 end
+  px = math.max(0, math.min(240, px))
+
+  sy = sy + 1 + score / 10
+  if sy &gt; 196 and sy &lt; 212 and sx &gt; px - 4 and sx &lt; px + 20 then
+    score = score + 1
+    sfx(0)
+    drop()
+  end
+  if sy &gt; 224 then
+    score = 0
+    drop()
+  end
+end
+
+function _draw()
+  cls(1)
+  circfill(sx, sy, 4, 15)
+  spr(0, px, 200)
+  print("score " .. score, 4, 4, 5)
+end</pre>
+
+<h2 id="keys">Hotkeys</h2>
+<table>
+<tr><th>Keys</th><th>Description</th></tr>
+<tr><td><kbd>ctrl+r</kbd></td><td>Run.</td></tr>
+<tr><td><kbd>ctrl+s</kbd></td><td>Save.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd>, <kbd>ctrl+shift+z</kbd></td><td>Undo / redo.</td></tr>
+<tr><td><kbd>ctrl+c</kbd> / <kbd>ctrl+x</kbd> / <kbd>ctrl+v</kbd></td><td>Copy, cut, paste.</td></tr>
+<tr><td><kbd>ctrl+a</kbd></td><td>Select all.</td></tr>
+<tr><td><kbd>shift</kbd>+arrows, mouse drag</td><td>Select.</td></tr>
+<tr><td><kbd>home</kbd> / <kbd>end</kbd></td><td>Start / end of line. With <kbd>ctrl</kbd>, of file.</td></tr>
+<tr><td><kbd>page up</kbd> / <kbd>page down</kbd></td><td>Scroll one screen.</td></tr>
+<tr><td><kbd>ctrl+f</kbd></td><td>Find.</td></tr>
+</table>
+
+<div class="pager">
+  <a href="/learn/shell">&larr; Shell</a>
+  <a href="/learn/sprite">Sprite editor &rarr;</a>
+</div>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>

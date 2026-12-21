@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFX editor - RICO-16</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<p class="crumb"><a href="/learn">Learn</a> / SFX editor</p>
+<h1>SFX editor</h1>
+<p>The sfx editor makes the sound effects of a cart. A cart has 64 sfx (0-63) and 32 sample slots, all stored in the cart. Open it with <kbd>F4</kbd>.</p>
+
+<ul class="toc">
+  <li><a href="#overview">Samples and sfx</a></li>
+  <li><a href="#layout">Layout</a></li>
+  <li><a href="#rows">Rows</a></li>
+  <li><a href="#notes">Notes</a></li>
+  <li><a href="#loops">Loops</a></li>
+  <li><a href="#env">Envelope</a></li>
+  <li><a href="#echo">Echo</a></li>
+  <li><a href="#samples">Samples</a></li>
+  <li><a href="#examples">Examples</a></li>
+  <li><a href="#code">Playing sfx</a></li>
+  <li><a href="#notes2">Notes and limits</a></li>
+  <li><a href="#keys">Hotkeys</a></li>
+</ul>
+
+<h2 id="overview">Samples and sfx</h2>
+<p>A <b>sample</b> is the raw sound. It is either a 32-point wave drawn in the editor or a recording imported from a <code>.wav</code> or <code>.brr</code> file. Samples are kept in 32 slots in sound RAM (64 KB). Source 32 is noise.</p>
+<p>An <b>sfx</b> plays samples over 32 steps. Every step has four values: volume, arp, pitch and source. Speed sets how many frames each step lasts (1-8), so at speed 1 an sfx is 32 frames long and at speed 8 it is 256 frames.</p>
+<p>A new cart has no samples. Its sfx are silent until a slot is filled, for example with the sq button.</p>
+
+<h2 id="layout">Layout</h2>
+<figure class="fig"><div class="annot">
+<img src="/img/learn/sfx-03-jump.png" alt="The sfx editor with numbered parts">
+  <b style="left:7.8%;top:6.7%">1</b>
+  <b style="left:25.0%;top:4.0%">2</b>
+  <b style="left:40.2%;top:6.7%">3</b>
+  <b style="left:51.2%;top:6.7%">4</b>
+  <b style="left:59.8%;top:6.7%">5</b>
+  <b style="left:68.4%;top:6.7%">6</b>
+  <b style="left:16.8%;top:14.3%">7</b>
+  <b style="left:6.6%;top:21.9%">8</b>
+  <b style="left:24.2%;top:22.3%">9</b>
+  <b style="left:16.8%;top:30.8%">10</b>
+  <b style="left:16.8%;top:42.9%">11</b>
+  <b style="left:3.5%;top:54.5%">12</b>
+  <b style="left:3.5%;top:60.3%">13</b>
+  <b style="left:8.6%;top:68.3%">14</b>
+  <b style="left:15.6%;top:80.4%">15</b>
+  <b style="left:41.0%;top:17.9%">16</b>
+  <b style="left:74.2%;top:13.4%">17</b>
+  <b style="left:74.2%;top:43.8%">18</b>
+  <b style="left:74.2%;top:66.1%">19</b>
+  <b style="left:41.0%;top:35.7%">20</b>
+  <b style="left:54.7%;top:90.2%">21</b>
+</div>
+<figcaption>Sfx 0 with a jump sound.</figcaption>
+</figure>
+<table>
+<tr><th>#</th><th>Part</th><th>Description</th></tr>
+<tr><td>1</td><td>sfx number</td><td>The sfx being edited, with previous / next buttons.</td></tr>
+<tr><td>2</td><td>speed</td><td>Frames per step, 1-8.</td></tr>
+<tr><td>3</td><td>play, stop</td><td>Play or stop the sfx.</td></tr>
+<tr><td>4</td><td>vol, src</td><td>Row shown in the big grid (17): volume or source.</td></tr>
+<tr><td>5</td><td>echo</td><td>Send this sfx through the echo.</td></tr>
+<tr><td>6</td><td>arp down, x16</td><td>Arp row counts down instead of up. Pitch row moves in semitones instead of 1/16 semitones.</td></tr>
+<tr><td>7</td><td>sfx map</td><td>All 64 sfx. Lit dots are sfx with data, the current one is highlighted. Click to select.</td></tr>
+<tr><td>8</td><td>slot</td><td>Sample slot played on step 0 (<code>nz</code> for noise).</td></tr>
+<tr><td>9</td><td>sound RAM</td><td>Used sound RAM. Samples fill from the left, echo from the right.</td></tr>
+<tr><td>10</td><td>sample view</td><td>The sample in the slot. Waves can be drawn here. On imported samples a click sets the loop point.</td></tr>
+<tr><td>11</td><td>slots</td><td>The 32 sample slots. A click sets the source of every step to that slot.</td></tr>
+<tr><td>12</td><td>root, loop</td><td>Root note of the sample and its loop switch. Shown when the slot is not empty.</td></tr>
+<tr><td>13</td><td>sq saw tri sin</td><td>Put a square, saw, triangle or sine wave in the slot.</td></tr>
+<tr><td>14</td><td>env, echo</td><td>Tabs for the envelope of the sfx and the echo of the cart, with a graph.</td></tr>
+<tr><td>15</td><td>sliders</td><td>Envelope (atk, dec, sus, rate) or echo (delay, feed, vol, fir) values.</td></tr>
+<tr><td>16</td><td>pan, nz</td><td>Stereo position of the sfx and noise frequency.</td></tr>
+<tr><td>17</td><td>vol / src row</td><td>32 steps of volume, or of source when src is selected.</td></tr>
+<tr><td>18</td><td>arp row</td><td>32 steps of arp.</td></tr>
+<tr><td>19</td><td>pitch row</td><td>32 steps of pitch.</td></tr>
+<tr><td>20</td><td>start, loop</td><td>Loop of the row next to it.</td></tr>
+<tr><td>21</td><td>piano</td><td>Plays the sfx at the clicked note. The mark is the base note.</td></tr>
+</table>
+<p>The status bar shows the value under the mouse: step and level on a row, note on the piano, size and loop of a slot, slider values.</p>
+
+<h2 id="rows">Rows</h2>
+<p>Each step is drawn as a column. Clicking or dragging over a row sets the steps under the mouse to the level of the mouse.</p>
+<table>
+<tr><td><code>vol</code></td><td>Volume, 0-15.</td></tr>
+<tr><td><code>arp</code></td><td>Semitones added to the base note, 0-15. With arp down on, they are subtracted. 12 is one octave.</td></tr>
+<tr><td><code>pitch</code></td><td>Fine tuning, -8 to 7, in 1/16 semitone. With x16 on, in semitones.</td></tr>
+<tr><td><code>src</code></td><td>Sample slot, 0-31, or 32 for noise (the top level of the grid).</td></tr>
+</table>
+<figure class="fig"><img src="/img/learn/sfx-05-noise-src.png" alt="The src row with every step on noise"><figcaption>The src row. Every step plays noise.</figcaption></figure>
+
+<h2 id="notes">Notes</h2>
+<p>Every sfx has a base note, a-4 (57) by default. Notes go from 0 (c-0) to 95 (b-7). Playing a note with the piano or the keyboard sets the base note and plays the sfx.</p>
+<pre> 2 3   5 6 7      q w e r t y u     upper octave
+ s d   g h j      z x c v b n m     lower octave</pre>
+<p><kbd>shift+z</kbd> and <kbd>shift+x</kbd> move one octave down or up. A cart can play any sfx at any note with <code>sfx(n, ch, note)</code>.</p>
+
+<h2 id="loops">Loops</h2>
+<p>Each row has its own loop, set with the start and loop sliders next to it. start is the first step of the loop and loop is its length in steps. A length of 0 means no loop. Loop ends are marked on the row.</p>
+<p>A loop on the vol row keeps the sfx playing until it is stopped with <code>sfx(-1, ch)</code>. Loops on the other rows only repeat that row. For example arp 0, 4, 7 with a loop of 3 plays a chord, and pitch 2, 0, -2, 0 with a loop of 4 is a vibrato.</p>
+
+<h2 id="env">Envelope</h2>
+<p>The envelope shapes the volume of each note on top of the vol row. It is set per sfx on the env tab.</p>
+<table>
+<tr><td><code>atk</code></td><td>Attack rate, 0-15. 15 is instant.</td></tr>
+<tr><td><code>dec</code></td><td>Decay rate, 0-7. How fast the volume falls to the sustain level.</td></tr>
+<tr><td><code>sus</code></td><td>Sustain level, 0-7. 7 is full volume.</td></tr>
+<tr><td><code>rate</code></td><td>Sustain rate, 0-31. How fast the volume falls while the note is held. 0 holds it.</td></tr>
+</table>
+<p>The default is atk 14, dec 7, sus 7, rate 0: full volume at once, held until the end.</p>
+
+<h2 id="echo">Echo</h2>
+<p>The echo belongs to the cart and applies only to sfx with the echo switch on. It is set on the echo tab.</p>
+<table>
+<tr><td><code>delay</code></td><td>0-15, 16 ms per step. 0 turns the echo off.</td></tr>
+<tr><td><code>feed</code></td><td>Feedback, 0-127.</td></tr>
+<tr><td><code>vol</code></td><td>Echo volume, 0-127.</td></tr>
+<tr><td><code>fir</code></td><td>Echo filter: flat, soft or dark.</td></tr>
+</table>
+<figure class="fig"><img src="/img/learn/sfx-07-echo.png" alt="The echo tab and the echo part of the sound RAM meter"><figcaption>Echo tab. The orange part of the meter is the RAM used by the echo.</figcaption></figure>
+<p>Each step of delay uses 2 KB of sound RAM. The delay can only use RAM that samples are not using.</p>
+
+<h2 id="samples">Samples</h2>
+<p><b>Waves.</b> sq, saw, tri and sin put a 32-point wave (18 bytes) in the slot of step 0, or in the first free slot if step 0 is noise. A wave can be redrawn point by point in the sample view.</p>
+<p><b>Imported samples.</b> A <code>.wav</code> or <code>.brr</code> file dropped on the window goes into the current slot. The shell command <code>import &lt;file&gt; [slot]</code> does the same. Samples are stored as BRR, a compressed 4-bit format.</p>
+<p><b>Root.</b> The note a sample plays at its normal speed. Changing it retunes the sample.</p>
+<p><b>Loop.</b> A sample without loop plays once. With loop on it repeats from the loop point, the dotted line in the sample view. Clicking the sample view moves it.</p>
+<figure class="fig"><img src="/img/learn/sfx-08-ram.png" alt="Status bar showing sound RAM use"><figcaption>Hovering the meter shows sound RAM use.</figcaption></figure>
+
+<h2 id="examples">Examples</h2>
+<h3>Jump</h3>
+<figure class="fig"><img src="/img/learn/sfx-first-sound.gif" alt="Making a jump sound"></figure>
+<p>sq on an empty slot, vol from 15 on step 0 down to 0 on step 31, arp rising from 0 over the first third of the steps.</p>
+<h3>Coin</h3>
+<figure class="fig"><img src="/img/learn/sfx-04-coin.png" alt="A coin sound"></figure>
+<p>Vol falling to 0 at step 16, arp 0 on the first 4 steps and 5 after that.</p>
+<h3>Explosion</h3>
+<figure class="fig"><img src="/img/learn/sfx-06-noise.png" alt="An explosion sound"></figure>
+<p>Every step on noise (src row at the top), vol falling from 15 to 0, low nz, speed 3 or 4.</p>
+<h3>Laser</h3>
+<p>Square wave, x16 on, pitch falling from 7 to -8, vol falling to 0.</p>
+
+<h2 id="code">Playing sfx</h2>
+<table class="api">
+<tr><td><code class="fn">sfx(n, [ch], [note], [vol=15]) -&gt; ch</code></td><td>Play sfx <code>n</code> on voice <code>ch</code> (0-7), or on a free voice. <code>note</code> replaces the base note. Returns the voice used.</td></tr>
+<tr><td><code class="fn">sfx(-1, [ch])</code></td><td>Stop voice <code>ch</code>, or all voices.</td></tr>
+</table>
+<pre>function _update()
+  if btnp(4) then sfx(0) end
+end</pre>
+<p>Playing an sfx on a fixed voice stops whatever that voice was playing, so repeated sounds do not stack. The full sound API is in the <a href="/learn#api">reference</a>.</p>
+
+<h2 id="notes2">Notes and limits</h2>
+<ul>
+<li>An sfx that reaches its last step keeps that step's volume. With a looped sample or a wave it keeps sounding until <code>sfx(-1)</code>. A last vol step of 0 ends it.</li>
+<li>Clicking a slot sets the source of all 32 steps.</li>
+<li>The slot shown in the sample panel is the source of step 0.</li>
+<li>Samples and echo share 64 KB of sound RAM.</li>
+<li>8 voices can play at the same time.</li>
+</ul>
+
+<h2 id="keys">Hotkeys</h2>
+<table>
+<tr><th>Keys</th><th>Description</th></tr>
+<tr><td><kbd>z</kbd>-<kbd>m</kbd>, <kbd>q</kbd>-<kbd>u</kbd></td><td>Play notes, two octaves. Sets the base note.</td></tr>
+<tr><td><kbd>shift+z</kbd> / <kbd>shift+x</kbd></td><td>Octave down / up.</td></tr>
+<tr><td><kbd>space</kbd></td><td>Play the sfx.</td></tr>
+<tr><td><kbd>left</kbd> / <kbd>right</kbd></td><td>Previous / next sfx.</td></tr>
+<tr><td><kbd>ctrl+c</kbd> / <kbd>ctrl+x</kbd> / <kbd>ctrl+v</kbd></td><td>Copy, cut, paste an sfx.</td></tr>
+<tr><td><kbd>delete</kbd></td><td>Clear the sfx.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo.</td></tr>
+<tr><td>mouse wheel</td><td>Change the slider under the mouse.</td></tr>
+</table>
+
+<div class="pager">
+  <a href="/learn/map">&larr; Map editor</a>
+  <a href="/learn">Learn &rarr;</a>
+</div>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>

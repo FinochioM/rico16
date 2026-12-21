@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell - RICO-16</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<p class="crumb"><a href="/learn">Learn</a> / Shell</p>
+<h1>Shell</h1>
+<p>The shell is the command line of the console. RICO-16 starts in it. Commands load, run, save and export carts. <kbd>up</kbd> and <kbd>down</kbd> go through the command history.</p>
+
+<figure class="fig"><img src="/img/learn/shell-02-help.png" alt="Output of the help command"><figcaption>Output of <code>help</code>.</figcaption></figure>
+
+<ul class="toc">
+  <li><a href="#modes">Shell, editors and game</a></li>
+  <li><a href="#carts">Carts</a></li>
+  <li><a href="#folders">Folders</a></li>
+  <li><a href="#export">Export</a></li>
+  <li><a href="#capture">Screenshots and gifs</a></li>
+  <li><a href="#commands">Commands</a></li>
+</ul>
+
+<h2 id="modes">Shell, editors and game</h2>
+<p><kbd>esc</kbd> switches between the shell and the editors, and stops a running cart. <kbd>F1</kbd> to <kbd>F4</kbd> open the code, sprite, map and sfx editors from anywhere. <code>resume</code> continues a stopped cart.</p>
+<figure class="fig"><img src="/img/learn/first-run.gif" alt="new, run, playing the cart, esc"><figcaption><code>new</code>, <code>run</code>, <kbd>esc</kbd>.</figcaption></figure>
+
+<h2 id="carts">Carts</h2>
+<p>A cart holds the code, sprites, flags, maps, palettes, sfx and samples of a game.</p>
+<table>
+<tr><td><code>.r16</code></td><td>Text format.</td></tr>
+<tr><td><code>.r16.png</code></td><td>The same data inside a 512x512 png with a label. The label is the cart name, or <code>&lt;name&gt;.label.png</code> (256x256) when that file is next to the cart.</td></tr>
+<tr><td><code>.lua</code>, <code>.fnl</code></td><td>Code only. Saving writes a <code>.r16</code>.</td></tr>
+</table>
+<figure class="fig"><img src="/img/learn/shell-01.png" alt="save, ls and load in the shell"></figure>
+
+<h2 id="folders">Folders</h2>
+<p><code>ls</code> lists carts and folders, <code>cd</code> changes folder. The start folder depends on the platform:</p>
+<table>
+<tr><td>Linux, Windows</td><td>The folder RICO-16 is started from.</td></tr>
+<tr><td>macOS</td><td><code>~/Library/Application Support/RICO-16</code></td></tr>
+<tr><td>Browser</td><td>Browser storage. <code>download</code> saves a cart to the computer.</td></tr>
+</table>
+
+<h2 id="export">Export</h2>
+<p><code>export &lt;name&gt;</code> builds a standalone game in <code>&lt;name&gt;_export/</code> for Linux, Windows, macOS and the web. Exported games run without RICO-16 and belong to their author.</p>
+
+<h2 id="capture">Screenshots and gifs</h2>
+<table>
+<tr><td><kbd>F6</kbd></td><td>Screenshot, png at 2x, saved in the current folder.</td></tr>
+<tr><td><kbd>F8</kbd></td><td>Start / stop a gif at 2x. Stops after 10 seconds.</td></tr>
+</table>
+<p>Both work in the shell, the editors and a running cart. In the browser the files are downloaded.</p>
+
+<h2 id="commands">Commands</h2>
+<table>
+<tr><th>Command</th><th>Description</th><th>Usage</th></tr>
+<tr><td><code>help</code></td><td>List the commands.</td><td><code>help</code></td></tr>
+<tr><td><code>new</code></td><td>Create a new hello cart, in Lua or Fennel.</td><td><code>new [lua|fennel]</code></td></tr>
+<tr><td><code>load</code></td><td>Load a cart. The extension can be left out.</td><td><code>load &lt;cart&gt;</code></td></tr>
+<tr><td><code>run</code></td><td>Run the cart (Hotkey: <kbd>ctrl+r</kbd>).</td><td><code>run</code></td></tr>
+<tr><td><code>resume</code></td><td>Continue the stopped cart.</td><td><code>resume</code></td></tr>
+<tr><td><code>save</code></td><td>Save the cart (Hotkey: <kbd>ctrl+s</kbd>). A name ending in <code>.png</code> saves a png cart.</td><td><code>save [name]</code></td></tr>
+<tr><td><code>export</code></td><td>Build a standalone game.</td><td><code>export [name]</code></td></tr>
+<tr><td><code>import</code></td><td>Put a <code>.wav</code> or <code>.brr</code> sample in a sound slot.</td><td><code>import &lt;file&gt; [slot]</code></td></tr>
+<tr><td><code>download</code></td><td>Browser only. Download a cart.</td><td><code>download [cart]</code></td></tr>
+<tr><td><code>ls</code></td><td>List carts and folders.</td><td><code>ls</code></td></tr>
+<tr><td><code>cd</code></td><td>Change folder. Without a folder, print the current one.</td><td><code>cd [folder]</code></td></tr>
+<tr><td><code>cls</code></td><td>Clear the shell.</td><td><code>cls</code></td></tr>
+</table>
+
+<div class="pager">
+  <a href="/learn">&larr; Learn</a>
+  <a href="/learn/code">Code editor &rarr;</a>
+</div>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>

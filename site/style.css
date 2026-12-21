@@ -191,3 +191,32 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 .player-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .btn.tool { padding: 4px 10px; font-weight: normal; }
 .pad { width: 256px; height: 112px; margin: 0 0 16px; background: url(/img/snes_pad.png) 0 0 / 256px 112px no-repeat; image-rendering: pixelated; }
+
+.fig { margin: 22px auto; max-width: 512px; }
+.fig img { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 2px solid var(--c2); }
+.fig figcaption { color: var(--c3); font-size: 13px; margin-top: 6px; }
+.annot { position: relative; }
+.annot b {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--c15); color: var(--c0); border: 2px solid var(--c0);
+  font-size: 11px; line-height: 16px; text-align: center;
+}
+ol.keys { padding-left: 26px; }
+ol.keys li { margin: 4px 0; }
+ol.keys li::marker { color: var(--c15); font-weight: bold; }
+.steps { counter-reset: step; padding-left: 0; list-style: none; }
+.steps > li { counter-increment: step; position: relative; padding-left: 38px; margin: 18px 0; }
+.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: 0;
+  width: 26px; height: 26px; background: var(--c2); color: var(--c5);
+  text-align: center; line-height: 26px; font-weight: bold;
+}
+.tip { background: var(--c1); border-left: 3px solid var(--c9); padding: 10px 14px; margin: 16px 0; }
+.tip b:first-child { color: var(--c9); }
+.guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+.guides a { display: block; background: var(--c1); padding: 12px 14px; text-decoration: none; color: var(--c4); border-left: 3px solid var(--c2); }
+.guides a:hover { border-left-color: var(--c15); }
+.guides a strong { display: block; color: var(--c15); }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
+.crumb { color: var(--c3); font-size: 13px; margin: 0 0 4px; }

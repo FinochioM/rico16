@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map editor - RICO-16</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">RICO-16</a>
+  <a class="here" href="/learn">Learn</a>
+  <a href="/cheatsheet">Cheatsheet</a>
+  <a href="https://efematt.itch.io/rico16">Download</a>
+  <a href="https://github.com/FinochioM/rico16">Source</a>
+</div></nav>
+
+<main class="wrap">
+<p class="crumb"><a href="/learn">Learn</a> / Map editor</p>
+<h1>Map editor</h1>
+<p>The map editor places sprites on a grid of tiles. A cart has 4 map layers (0-3), each up to 128x128 tiles of 16x16 pixels. Open it with <kbd>F3</kbd>.</p>
+
+<ul class="toc">
+  <li><a href="#tiles">Tiles and layers</a></li>
+  <li><a href="#layout">Layout</a></li>
+  <li><a href="#edit">Editing</a></li>
+  <li><a href="#code">Drawing the map</a></li>
+  <li><a href="#collide">Collisions</a></li>
+  <li><a href="#notes">Notes and limits</a></li>
+  <li><a href="#keys">Hotkeys</a></li>
+</ul>
+
+<h2 id="tiles">Tiles and layers</h2>
+<p>Each tile stores a sprite number. Tile 0 is empty and is not drawn. A tile shows whatever its sprite looks like now, so editing a sprite changes every tile that uses it.</p>
+<p>The 4 layers are independent. They can be drawn in any order, at different offsets and with <code>mode7</code>. Their size is set with <code>mapsize</code>, 128x128 by default.</p>
+
+<h2 id="layout">Layout</h2>
+<figure class="fig"><div class="annot">
+<img src="/img/learn/map-01.png" alt="The map editor with numbered parts">
+  <b style="left:6.2%;top:8.5%">1</b>
+  <b style="left:26.6%;top:8.5%">2</b>
+  <b style="left:39.1%;top:8.5%">3</b>
+  <b style="left:45.3%;top:8.5%">4</b>
+  <b style="left:50.0%;top:37.9%">5</b>
+  <b style="left:19.5%;top:66.1%">6</b>
+  <b style="left:50.0%;top:74.1%">7</b>
+  <b style="left:11.7%;top:97.3%">8</b>
+</div>
+<figcaption>Layer 0 with a few tiles.</figcaption>
+</figure>
+<table>
+<tr><th>#</th><th>Part</th><th>Description</th></tr>
+<tr><td>1</td><td>tools</td><td>Pen, fill, eraser.</td></tr>
+<tr><td>2</td><td>layers</td><td>L1 to L4 are layers 0 to 3.</td></tr>
+<tr><td>3</td><td>solo</td><td>Show only the current layer.</td></tr>
+<tr><td>4</td><td>grid</td><td>Dots on tile corners.</td></tr>
+<tr><td>5</td><td>map</td><td>All layers, the current one is edited.</td></tr>
+<tr><td>6</td><td>pages</td><td>Sheet pages.</td></tr>
+<tr><td>7</td><td>sheet</td><td>Three rows of the sprite sheet. The box is the current sprite or block.</td></tr>
+<tr><td>8</td><td>status bar</td><td>Tile under the mouse and current layer.</td></tr>
+</table>
+
+<h2 id="edit">Editing</h2>
+<figure class="fig"><img src="/img/learn/map-paint.gif" alt="Placing tiles, erasing and undo"><figcaption>Pen, eraser and undo.</figcaption></figure>
+<table>
+<tr><td>pen</td><td>Places the current sprite. If a 2x2 or 4x4 block is picked on the sheet, places the whole block.</td></tr>
+<tr><td>fill</td><td>Fills a connected area of the same tile.</td></tr>
+<tr><td>eraser</td><td>Sets tiles to 0.</td></tr>
+<tr><td>right click</td><td>Picks the tile under the mouse as the current sprite, as a single tile.</td></tr>
+</table>
+<p>Arrows and middle drag scroll the map. The mouse wheel zooms between 16, 8 and 4 pixels per tile.</p>
+
+<h2 id="code">Drawing the map</h2>
+<table class="api">
+<tr><td><code class="fn">map(layer, [x=0], [y=0])</code></td><td>Draw a layer with its top left corner at <code>x, y</code>. Follows the camera. The layer repeats past its size.</td></tr>
+<tr><td><code class="fn">mget(layer, cx, cy) -&gt; n</code></td><td>Sprite number at tile <code>cx, cy</code>. 0 outside the layer.</td></tr>
+<tr><td><code class="fn">mset(layer, cx, cy, n)</code></td><td>Set a tile.</td></tr>
+<tr><td><code class="fn">mapsize(layer, [w], [h]) -&gt; w, h</code></td><td>Get or set the layer size in tiles, 1-128.</td></tr>
+<tr><td><code class="fn">mode7(layer, x, y, [angle], [height], [horizon])</code></td><td>Draw a layer as a Mode 7 floor.</td></tr>
+</table>
+<p>Scrolling level that follows the player:</p>
+<pre>function _draw()
+  cls(0)
+  camera(px - 128, py - 112)
+  map(0)
+  spr(1, px, py)
+end</pre>
+<p>Background layer at half speed behind the level:</p>
+<pre>camera()
+map(1, -cx // 2, -cy // 2)
+camera(cx, cy)
+map(0)</pre>
+
+<h2 id="collide">Collisions</h2>
+<p>Collisions are done in code. A common way is a sprite flag on wall sprites, read through <code>mget</code> and <code>fget</code>. Tile coordinates are pixel coordinates divided by 16.</p>
+<pre>function solid(x, y)
+  return fget(mget(0, x // 16, y // 16), 0)
+end</pre>
+
+<h2 id="notes">Notes and limits</h2>
+<ul>
+<li>Sprite 0 cannot be placed, tile 0 is empty.</li>
+<li>A click on the sheet keeps the last block size. Right click on an empty tile goes back to a single tile.</li>
+<li>Moving a drawing on the sheet does not update tiles that point at its old number.</li>
+<li><code>mset</code> changes the running cart only. Every <code>run</code> starts from the map in the editor.</li>
+</ul>
+
+<h2 id="keys">Hotkeys</h2>
+<table>
+<tr><th>Keys</th><th>Description</th></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Pen, fill, eraser.</td></tr>
+<tr><td><kbd>s</kbd></td><td>Solo layer.</td></tr>
+<tr><td><kbd>g</kbd></td><td>Grid.</td></tr>
+<tr><td>arrows, middle drag</td><td>Scroll.</td></tr>
+<tr><td>mouse wheel on the map</td><td>Zoom.</td></tr>
+<tr><td>mouse wheel on the sheet</td><td>Scroll the sheet one row.</td></tr>
+<tr><td>right click</td><td>Pick tile.</td></tr>
+<tr><td><kbd>ctrl+z</kbd> / <kbd>ctrl+y</kbd></td><td>Undo / redo.</td></tr>
+</table>
+
+<div class="pager">
+  <a href="/learn/sprite">&larr; Sprite editor</a>
+  <a href="/learn/sfx">SFX editor &rarr;</a>
+</div>
+</main>
+
+<footer><div class="wrap">RICO-16 &middot; <a href="https://efematt.itch.io/rico16">itch.io</a> &middot; <a href="https://github.com/FinochioM/rico16">github</a></div></footer>
+</body>
+</html>
