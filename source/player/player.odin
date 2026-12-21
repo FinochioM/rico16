@@ -23,6 +23,19 @@ Player :: struct {
 
 start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string, save: []byte = nil) -> bool {
 	p.pf = pf
+
+	if !load(p, png, name, save, pf.escape_down) {
+		return false
+	}
+
+	p.audio = make([]f32, AUDIO_AHEAD * 2)
+	p.has_audio = pf.audio_open(rico.SAMPLE_RATE)
+	p.last = pf.time()
+
+	return true
+}
+
+load :: proc(p: ^Player, png: []byte, name: string, save: []byte, stop: luabind.Stop_Check) -> bool {
 	p.mem = new(rico.Memory)
 	rico.init(p.mem, .Standard)
 
@@ -35,12 +48,26 @@ start :: proc(p: ^Player, pf: platform.Interface, png: []byte, name: string, sav
 	p.code = code
 	rico.load_save(p.mem, save)
 	p.pixels = make([]u32, rico.SCREEN_MAX_W * rico.SCREEN_MAX_H)
-	p.audio = make([]f32, AUDIO_AHEAD * 2)
-	p.has_audio = pf.audio_open(rico.SAMPLE_RATE)
-	p.last = pf.time()
 
-	luabind.load(&p.game, p.mem, transmute([]byte)p.code, name, pf.escape_down)
+	luabind.load(&p.game, p.mem, transmute([]byte)p.code, name, stop)
+
 	return true
+}
+
+update :: proc(p: ^Player, pads: [rico.MAX_PLAYERS]platform.Pad_State) {
+	for i in 0..<rico.MAX_PLAYERS {
+		rico.update_pad(p.mem, i, transmute(rico.Buttons)pads[i])
+	}
+
+	luabind.update(&p.game)
+}
+
+draw :: proc(p: ^Player) {
+	luabind.draw(&p.game)
+
+	if p.game.err != "" {
+		draw_error(p.mem, p.game.err, "sorry, this cart crashed")
+	}
 }
 
 step :: proc(p: ^Player) -> bool {
@@ -59,11 +86,12 @@ step :: proc(p: ^Player) -> bool {
 
 	for p.acc >= FRAME {
 		start := pf.time()
+		pads: [rico.MAX_PLAYERS]platform.Pad_State
 		for i in 0..<rico.MAX_PLAYERS {
-			rico.update_pad(p.mem, i, transmute(rico.Buttons)pf.pad(i))
+			pads[i] = pf.pad(i)
 		}
 
-		luabind.update(&p.game)
+		update(p, pads)
 		used += pf.time() - start
 		ticked = true
 		p.acc -= FRAME
@@ -78,12 +106,10 @@ step :: proc(p: ^Player) -> bool {
 
 	if ticked {
 		start := pf.time()
-		luabind.draw(&p.game)
-		rico.count_frame(p.mem, used + pf.time() - start, now)
 
-		if p.game.err != "" {
-			draw_error(p.mem, p.game.err, "sorry, this cart crashed")
-		}
+		draw(p)
+
+		rico.count_frame(p.mem, used + pf.time() - start, now)
 	}
 
 	w, h := rico.screen_size(p.mem)
