@@ -1,4 +1,9 @@
 # Changelog
+## 0.7.0
+added libretro core to rico.
+carts can be played in retroarch (linux, windows and mac)
+core opens .r16 and .r16.png carts.
+
 ## 0.6.0
 macos build for both intel and silicon.
 export command now makes games for all 4 platforms

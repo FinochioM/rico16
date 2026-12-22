@@ -11,6 +11,8 @@ one generation later. You write games in Lua 5.4 or Fennel, make the sprites and
 the built-in editors and save everything as one cart file (or a png).
 
 - Download: https://efematt.itch.io/rico16 (Linux, Windows and macOS)
+\
+_**You can get the RetroArch zip on the releases page**_
 - Docs: https://rico16.com/learn
 - Cheatsheet: https://rico16.com/cheatsheet (or [docs/CHEATSHEET.md](docs/CHEATSHEET.md))
 

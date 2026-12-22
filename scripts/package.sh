@@ -10,6 +10,14 @@ case "$(uname -s)" in
   *) echo "no release zip for $(uname -s) yet"; exit 1 ;;
 esac
 
+zip_dir() {
+  if command -v zip >/dev/null; then
+    zip -qry "$1.zip" "$1"
+  else
+    python3 -m zipfile -c "$1.zip" "$1"
+  fi
+}
+
 zip_here() {
   if command -v zip >/dev/null; then
     zip -qry "$1" .
@@ -34,14 +42,16 @@ if [ "${1:-}" = web ]; then
 fi
 
 if [ "$host" != linux ]; then echo "make release zips on Linux"; exit 1; fi
-if ! command -v emcc >/dev/null; then
-  echo "emcc not found, run: source ~/emsdk/emsdk_env.sh"; exit 1
-fi
+if [ "${1:-}" != core ]; then
+  if ! command -v emcc >/dev/null; then
+    echo "emcc not found, run: source ~/emsdk/emsdk_env.sh"; exit 1
+  fi
 
-bash scripts/build.sh release
-bash scripts/build.sh release windows
-bash scripts/build.sh release macos
-bash scripts/build_web.sh release
+  bash scripts/build.sh release
+  bash scripts/build.sh release windows
+  bash scripts/build.sh release macos
+  bash scripts/build_web.sh release
+fi
 
 app() {
   c="$1/Contents"
@@ -80,6 +90,22 @@ itch() {
   echo "made dist/$name.zip"
 }
 
+core() {
+  bash scripts/build_core.sh release linux
+  bash scripts/build_core.sh release windows
+  bash scripts/build_core.sh release macos
+  name="rico16-$version-libretro"
+  dir="dist/$name"
+  rm -rf "$dir" "dist/$name.zip"
+  mkdir -p "$dir"
+  cp build/release/rico16_libretro.so build/release-windows/rico16_libretro.dll build/release-macos/rico16_libretro.dylib "$dir/"
+  sed "s/{{version}}/$version/" scripts/rico16_libretro.info > "$dir/rico16_libretro.info"
+  sed "s/{{version}}/$version/" scripts/readme_core.txt > "$dir/README.txt"
+  cp LICENSE "$dir/LICENSE.txt"
+  (cd dist && zip_dir "$name")
+  echo "made dist/$name.zip"
+}
+
 package() {
   os="$1"
   name="rico16-$version-$os"
@@ -111,13 +137,14 @@ package() {
   sed "s/{{version}}/$version/" scripts/readme.txt > "$dir/README.txt"
   cp LICENSE "$dir/LICENSE.txt"
 
-  (cd dist && if command -v zip >/dev/null; then zip -qry "$name.zip" "$name"; else python3 -m zipfile -c "$name.zip" "$name"; fi)
+  (cd dist && zip_dir "$name")
   echo "made dist/$name.zip"
 }
 
 case "${1:-}" in
-  "") package linux; package windows; package macos; itch ;;
+  "") package linux; package windows; package macos; itch; core ;;
   linux|windows|macos) package "$1" ;;
   itch) itch ;;
-  *) echo "usage: bash scripts/package.sh [linux|windows|macos|itch|web <name>_export/web]"; exit 1 ;;
+  core) core ;;
+  *) echo "usage: bash scripts/package.sh [linux|windows|macos|itch|core|web <name>_export/web]"; exit 1 ;;
 esac
