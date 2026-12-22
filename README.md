@@ -6,13 +6,10 @@ the spiritual successor to PICO-8
 
 **Join the official discord server https://discord.gg/gXxVcwq9xd**
 
-RICO-16 is a fantasy console. It's like the SNES was for the NES: PICO-8's idea,
-one generation later. You write games in Lua 5.4 or Fennel, make the sprites and maps in
-the built-in editors and save everything as one cart file (or a png).
+RICO-16 is a 16bit fantasy console that aims to be the spiritual successor to PICO-8.
 
 - Download: https://efematt.itch.io/rico16 (Linux, Windows and macOS)
-\
-_**You can get the RetroArch zip on the releases page**_
+- RetroArch: https://github.com/FinochioM/rico16/releases
 - Docs: https://rico16.com/learn
 - Cheatsheet: https://rico16.com/cheatsheet (or [docs/CHEATSHEET.md](docs/CHEATSHEET.md))
 
@@ -28,7 +25,9 @@ _**You can get the RetroArch zip on the releases page**_
 | Input | 4 SNES-style pads: d-pad, A B X Y, L R, start, select |
 | Code | Lua 5.4 or Fennel, 16,384 tokens |
 | Cart | 128 KB (64 KB + 64 KB sound), as text (`.r16`) or png (`.r16.png`) |
+| Save data | 256 numbers per cart |
 | Export | Linux, Windows, macOS, web |
+| RetroArch | libretro core for Linux, Windows and macOS |
 
 ## Quick start
 
@@ -41,6 +40,9 @@ esc            open the editors (F1 code, F2 sprites, F3 map, F4 sfx)
 ctrl+r         run from the editors
 save mygame    save as mygame.r16
 export mygame  make a standalone game
+
+F6             take a screenshot
+F8             start and stop a GIF
 ```
 
 Example cart:
@@ -97,13 +99,14 @@ bash scripts/build.sh release
 bash scripts/test.sh
 bash scripts/build.sh release windows
 bash scripts/build.sh release macos
+bash scripts/build_core.sh release
 bash scripts/package.sh
 ```
 
 Code layout: `source/rico` is the console itself (memory, drawing, sprites,
 maps, sound chip), `source/luabind` the Lua API, `source/editors` the editors,
 `source/console` the shell and main loop, `source/backend_sdl3` the window
-and input.
+and input, `source/libretro` the RetroArch core.
 
 ## Licence
 
