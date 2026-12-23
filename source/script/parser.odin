@@ -6,12 +6,14 @@ Node_Kind :: enum u8 {
 	Leaf, Block,
 	Expr, Chain, Paren, Field, Index, Method, Call, Function, Table, Pair,
 	Local, Assign, Do, While, Repeat, If, For, Return, Jump,
+	Update, Short_If, Continue,
 }
 
 Node :: struct {
 	kind: Node_Kind,
 	tok: Token,
 	kids: [dynamic]^Node,
+	continues: bool,
 }
 
 Parser :: struct {
@@ -21,6 +23,9 @@ Parser :: struct {
 	depth: int,
 	err: string,
 	err_line: int,
+	loop: ^Node,
+	stop_line: int,
+	held: Token,
 }
 
 MAX_DEPTH :: 200
@@ -32,6 +37,10 @@ BINARY :: bit_set[Kind]{
 	.Equal, .Not_Equal, .Less_Equal, .More_Equal, .Less, .More,
 	.Floor, .Shift_Left, .Shift_Right,
 	.Add, .Sub, .Mul, .Div, .Mod, .Pow, .Amp, .Tilde, .Pipe,
+	.Equal, .Not_Equal, .Bang_Equal, .Less_Equal, .More_Equal, .Less, .More,
+}
+UPDATE :: bit_set[Kind]{
+	.Add_Set, .Sub_Set, .Mul_Set, .Div_Set, .Mod_Set, .Floor_Set, .Concat_Set,
 }
 
 parse :: proc(p: ^Parser, src: string) -> ^Node {
@@ -51,16 +60,22 @@ advance :: proc(p: ^Parser) {
 	p.tok = p.ahead
 	p.ahead = next(&p.lx)
 
+	if p.stop_line != 0 && p.tok.line > p.stop_line {
+		p.held = p.tok
+		p.tok = {.Eof, "", p.stop_line}
+		return
+	}
+
 	if p.tok.kind == .Error {
 		fail(p, p.tok.text)
 	}
 }
 
 @(private)
-fail :: proc(p: ^Parser, msg: string) {
+fail :: proc(p: ^Parser, msg: string, line := 0) {
 	if p.err == "" {
 		p.err = msg
-		p.err_line = p.tok.line
+		p.err_line = line if line != 0 else p.tok.line
 	}
 
 	p.lx.src = ""
@@ -100,7 +115,10 @@ expect :: proc(p: ^Parser, n: ^Node, kind: Kind) {
 	}
 
 	want := "a name" if kind == .Name else fmt.tprintf("'%s'", SPELLING[kind])
-	got := "the end of the cart" if p.tok.kind == .Eof else fmt.tprintf("'%s'", p.tok.text)
+	got := fmt.tprintf("'%s'", p.tok.text)
+	if p.tok.kind == .Eof {
+		got = "the end of the line" if p.stop_line != 0 else "the end of the cart"
+	}
 
 	if n.tok.line != p.tok.line {
 		fail(p, fmt.tprintf("expected %s for the '%s' on line %d, got %s", want, n.tok.text, n.tok.line, got))
@@ -144,7 +162,13 @@ statement :: proc(p: ^Parser) -> ^Node {
 	case .If:
 		n.kind = .If
 		keep(p, n)
-		append(&n.kids, expr(p))
+		cond := expr(p)
+		append(&n.kids, cond)
+		if in_parens(cond) && p.tok.line == last_line(cond) && p.tok.kind != .Then && p.tok.kind not_in BLOCK_END {
+			n.kind = .Short_If
+			short_blocks(p, n)
+			break
+		}
 		expect(p, n, .Then)
 		append(&n.kids, block(p))
 		for keep_if(p, n, .Elseif) {
@@ -162,13 +186,13 @@ statement :: proc(p: ^Parser) -> ^Node {
 		keep(p, n)
 		append(&n.kids, expr(p))
 		expect(p, n, .Do)
-		append(&n.kids, block(p))
+		loop_block(p, n)
 		expect(p, n, .End)
 
 	case .Repeat:
 		n.kind = .Repeat
 		keep(p, n)
-		append(&n.kids, block(p))
+		loop_block(p, n)
 		expect(p, n, .Until)
 		append(&n.kids, expr(p))
 
@@ -190,7 +214,7 @@ statement :: proc(p: ^Parser) -> ^Node {
 		}
 		expr_list(p, n)
 		expect(p, n, .Do)
-		append(&n.kids, block(p))
+		loop_block(p, n)
 		expect(p, n, .End)
 
 	case .Function:
@@ -249,12 +273,34 @@ statement :: proc(p: ^Parser) -> ^Node {
 
 	case .Name, .Paren_Open:
 		first := chain(p)
-		if p.tok.kind != .Set && p.tok.kind != .Comma {
-			last := first.kids[len(first.kids) - 1]
-			if p.err == "" && last.kind != .Call {
-				fail(p, "this needs an '=' or a call")
+		last := first.kids[len(first.kids) - 1]
+
+		if p.tok.kind in UPDATE {
+			if last.kind != .Leaf && last.kind != .Field && last.kind != .Index {
+				fail(p, fmt.tprintf("'%s' needs a variable on its left", p.tok.text))
 			}
-			return first
+			n.kind = .Update
+			append(&n.kids, first)
+			keep(p, n)
+			append(&n.kids, expr(p))
+			break
+		}
+
+		if p.tok.kind != .Set && p.tok.kind != .Comma {
+			if last.kind == .Call {
+				return first
+			}
+			if last.kind != .Leaf || last.tok.text != "continue" {
+				fail(p, "this needs an '=' or a call", last.tok.line)
+				return first
+			}
+			if p.loop == nil {
+				fail(p, "'continue' only works inside a loop", last.tok.line)
+				return first
+			}
+			n.kind = .Continue
+			p.loop.continues = true
+			break
 		}
 
 		n.kind = .Assign
@@ -293,7 +339,12 @@ function_body :: proc(p: ^Parser, n: ^Node) {
 		}
 	}
 	expect(p, n, .Paren_Close)
+
+	outer := p.loop
+	p.loop = nil
 	append(&n.kids, block(p))
+	p.loop = outer
+
 	expect(p, n, .End)
 }
 
@@ -342,7 +393,7 @@ operand :: proc(p: ^Parser, n: ^Node) {
 		function_body(p, f)
 		append(&n.kids, f)
 	case .Eof:
-		fail(p, "the cart ends where a value should be")
+		fail(p, "a value is missing here")
 	case:
 		fail(p, fmt.tprintf("expected a value, got '%s'", p.tok.text))
 	}
@@ -430,4 +481,56 @@ table :: proc(p: ^Parser) -> ^Node {
 
 	expect(p, n, .Brace_Close)
 	return n
+}
+
+@(private)
+in_parens :: proc(n: ^Node) -> bool {
+	if len(n.kids) != 1 || n.kids[0].kind != .Chain {
+		return false
+	}
+	c := n.kids[0]
+	return len(c.kids) == 1 && c.kids[0].kind == .Paren
+}
+
+@(private)
+last_line :: proc(n: ^Node) -> int {
+	if len(n.kids) == 0 {
+		return n.tok.line
+	}
+	return last_line(n.kids[len(n.kids) - 1])
+}
+
+@(private)
+short_blocks :: proc(p: ^Parser, n: ^Node) {
+	first := p.stop_line == 0
+	if first {
+		p.stop_line = p.tok.line
+		p.held = {}
+	}
+
+	append(&n.kids, block(p))
+	if keep_if(p, n, .Else) {
+		if p.tok.kind == .Eof {
+			fail(p, "put something after 'else' on the same line")
+		}
+		append(&n.kids, block(p))
+	}
+
+	if first {
+		p.stop_line = 0
+		if p.err == "" && p.held.kind != .Eof {
+			p.tok = p.held
+			if p.tok.kind == .Error {
+				fail(p, p.tok.text)
+			}
+		}
+	}
+}
+
+@(private)
+loop_block :: proc(p: ^Parser, n: ^Node) {
+	outer := p.loop
+	p.loop = n
+	append(&n.kids, block(p))
+	p.loop = outer
 }
