@@ -5,6 +5,7 @@ import "core:fmt"
 import "core:strings"
 import lua "vendor:lua/5.4"
 import "rico16:rico"
+import "rico16:script"
 import "base:runtime"
 
 MAX_TOKENS :: 16384
@@ -36,6 +37,13 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 		lua_src, err := compile_fennel(string(source), context.temp_allocator)
 		if err != "" {
 			cart.err = strings.clone(err)
+			return false
+		}
+		code = transmute([]byte)lua_src
+	} else {
+		lua_src, err, line := script.compile(string(source), context.temp_allocator)
+		if err != "" {
+			cart.err = fmt.aprintf("%s:%d: %s", name, line, err)
 			return false
 		}
 		code = transmute([]byte)lua_src
