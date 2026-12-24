@@ -40,6 +40,15 @@ write :: proc(w: ^Writer, n: ^Node) {
 		}
 		write_text(w, "end")
 		return
+	case .Function:
+		write_function(w, n)
+		return
+	case .If_Value:
+		write_if_value(w, n)
+		return
+	case .Text:
+		write_pieces(w, n)
+		return
 	}
 
 	for kid in n.kids {
@@ -134,4 +143,178 @@ write_text :: proc(w: ^Writer, text: string, line := 0) {
 	strings.write_string(&w.sb, text)
 	strings.write_byte(&w.sb, ' ')
 	w.line += strings.count(text, "\n")
+}
+
+@(private)
+write_function :: proc(w: ^Writer, n: ^Node) {
+	for kid in n.kids {
+		if kid.kind == .Param {
+			write(w, kid.kids[0])
+			continue
+		}
+
+		if kid.kind == .Block {
+			for param in n.kids {
+				if param.kind == .Param && len(param.kids) == 3 {
+					name := param.kids[0].tok.text
+					write_text(w, "if")
+					write_text(w, name)
+					write_text(w, "== nil then")
+					write_text(w, name)
+					write_text(w, "=")
+					write(w, param.kids[2])
+					write_text(w, "end")
+				}
+			}
+		}
+		write(w, kid)
+	}
+}
+
+TRUTHY :: bit_set[Kind]{
+	.Number, .String, .True, .Concat,
+	.Add, .Sub, .Mul, .Div, .Floor, .Mod, .Pow, .Len,
+}
+MAYBE_FALSE :: bit_set[Kind]{
+	.And, .Or, .Not,
+	.Equal, .Not_Equal, .Bang_Equal, .Less_Equal, .More_Equal, .Less, .More,
+}
+
+@(private)
+is_truthy :: proc(n: ^Node) -> bool {
+	truthy := false
+	for kid in n.kids {
+		if kid.kind == .Table || kid.kind == .Function || kid.kind == .Text {
+			truthy = true
+		}
+		if kid.kind == .Leaf {
+			if kid.tok.kind in MAYBE_FALSE {
+				return false
+			}
+			if kid.tok.kind in TRUTHY {
+				truthy = true
+			}
+		}
+	}
+	return truthy
+}
+
+@(private)
+has_dots :: proc(n: ^Node) -> bool {
+	if n.kind == .Function {
+		return false
+	}
+	if n.kind == .Leaf {
+		return n.tok.kind == .Dots
+	}
+	for kid in n.kids {
+		if has_dots(kid) {
+			return true
+		}
+	}
+	return false
+}
+
+@(private)
+write_if_value :: proc(w: ^Writer, n: ^Node) {
+	last := n.kids[len(n.kids) - 1]
+
+	all_truthy := true
+	for i := 3; i < len(n.kids) - 1; i += 4 {
+		if !is_truthy(n.kids[i]) {
+			all_truthy = false
+		}
+	}
+
+	if all_truthy {
+		write_text(w, "(")
+		for i := 1; i < len(n.kids) - 1; i += 4 {
+			write_in_parens(w, n.kids[i])
+			write_text(w, "and")
+			write_in_parens(w, n.kids[i + 2])
+			write_text(w, "or")
+		}
+		write_in_parens(w, last)
+		write_text(w, ")")
+		return
+	}
+
+	if len(n.kids) == 6 && is_truthy(last) && last_line(n) == n.tok.line {
+		write_text(w, "( not")
+		write_in_parens(w, n.kids[1])
+		write_text(w, "and")
+		write_in_parens(w, last)
+		write_text(w, "or")
+		write_in_parens(w, n.kids[3])
+		write_text(w, ")")
+		return
+	}
+
+	dots := "..." if has_dots(n) else ""
+	write_text(w, "( ( function (")
+	write_text(w, dots)
+	write_text(w, ")")
+	for kid, i in n.kids {
+		if i % 4 == 3 || kid == last {
+			write_text(w, "return")
+			write_in_parens(w, kid)
+		} else {
+			write(w, kid)
+		}
+	}
+	write_text(w, "end end ) (")
+	write_text(w, dots)
+	write_text(w, ") )")
+}
+
+@(private)
+write_in_parens :: proc(w: ^Writer, n: ^Node) {
+	write_text(w, "(")
+	write(w, n)
+	write_text(w, ")")
+}
+
+@(private)
+write_pieces :: proc(w: ^Writer, n: ^Node) {
+	write_text(w, "(")
+	for kid, i in n.kids {
+		if i % 2 == 1 {
+			write_text(w, ".. tostring (")
+			write_in_parens(w, kid)
+			write_text(w, ")")
+			continue
+		}
+
+		piece := kid.tok.text[1:len(kid.tok.text) - 1]
+		if i > 0 && piece == "" {
+			continue
+		}
+		if i > 0 {
+			write_text(w, "..")
+		}
+		write_quoted(w, piece, kid.tok.line)
+	}
+	write_text(w, ")")
+}
+
+@(private)
+write_quoted :: proc(w: ^Writer, s: string, line: int) {
+	write_text(w, "", line)
+	strings.write_byte(&w.sb, '"')
+
+	for i := 0; i < len(s); i += 1 {
+		if s[i] == '"' {
+			strings.write_byte(&w.sb, '\\')
+		}
+		if s[i] == '\\' {
+			i += 1
+			if s[i] != '{' && s[i] != '}' && s[i] != '`' {
+				strings.write_byte(&w.sb, '\\')
+			}
+		}
+		strings.write_byte(&w.sb, s[i])
+	}
+
+	strings.write_string(&w.sb, "\" ")
+	w.line += strings.count(s, "\n")
 }

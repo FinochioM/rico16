@@ -2,10 +2,14 @@ package script
 
 import "core:strings"
 
+MAX_TEXTS :: 8
+
 Lexer :: struct {
 	src: string,
 	at: int,
 	line: int,
+	texts: int,
+	braces: [MAX_TEXTS]int,
 }
 
 lexer :: proc(src: string) -> Lexer {
@@ -37,6 +41,8 @@ next :: proc(lx: ^Lexer) -> Token {
 
 	case is_digit(ch) || (ch == '.' && len(rest) > 1 && is_digit(rest[1])):
 		return take(lx, .Number, number_size(rest))
+	case ch == '`' || (ch == '}' && lx.texts > 0 && lx.braces[lx.texts - 1] == 0):
+		return text_piece(lx, rest)
 
 	case is_name_char(ch):
 		size := 0
@@ -48,10 +54,15 @@ next :: proc(lx: ^Lexer) -> Token {
 
 	for kind in Kind.Dots ..= Kind.Dot {
 		if strings.has_prefix(rest, SPELLING[kind]) {
+			if lx.texts > 0 && kind == .Brace_Open {
+				lx.braces[lx.texts - 1] += 1
+			}
+			if lx.texts > 0 && kind == .Brace_Close {
+				lx.braces[lx.texts - 1] -= 1
+			}
 			return take(lx, kind, len(SPELLING[kind]))
 		}
 	}
-
 	tok := take(lx, .Error, 1)
 	tok.text = "unknown symbol"
 	return tok
@@ -181,4 +192,37 @@ is_digit :: proc(ch: u8) -> bool {
 @(private)
 is_name_char :: proc(ch: u8) -> bool {
 	return is_digit(ch) || ch == '_' || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch >= 0x80
+}
+@(private)
+text_piece :: proc(lx: ^Lexer, rest: string) -> Token {
+	i := 1
+
+	for i < len(rest) && rest[i] != '\n' {
+		switch rest[i] {
+		case '\\':
+			i += 1
+		case '`':
+			if rest[0] == '}' {
+				lx.texts -= 1
+			}
+			return take(lx, .Text, i + 1)
+		case '{':
+			if rest[0] == '`' {
+				if lx.texts == MAX_TEXTS {
+					tok := take(lx, .Error, i + 1)
+					tok.text = "too many texts inside each other"
+					return tok
+				}
+				lx.braces[lx.texts] = 0
+				lx.texts += 1
+			}
+			return take(lx, .Text, i + 1)
+		}
+		i += 1
+	}
+
+	lx.texts = 0
+	tok := take(lx, .Error, min(i, len(rest)))
+	tok.text = "text never closes"
+	return tok
 }

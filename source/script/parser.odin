@@ -7,6 +7,7 @@ Node_Kind :: enum u8 {
 	Expr, Chain, Paren, Field, Index, Method, Call, Function, Table, Pair,
 	Local, Assign, Do, While, Repeat, If, For, Return, Jump,
 	Update, Short_If, Continue,
+	If_Value, Param, Text,
 }
 
 Node :: struct {
@@ -26,6 +27,7 @@ Parser :: struct {
 	loop: ^Node,
 	stop_line: int,
 	held: Token,
+	fn_is_name: bool,
 }
 
 MAX_DEPTH :: 200
@@ -44,7 +46,7 @@ UPDATE :: bit_set[Kind]{
 }
 
 parse :: proc(p: ^Parser, src: string) -> ^Node {
-	p^ = {lx = lexer(src)}
+	p^ = {lx = lexer(src), fn_is_name = has_fn_name(src)}
 	advance(p)
 	advance(p)
 
@@ -272,6 +274,19 @@ statement :: proc(p: ^Parser) -> ^Node {
 		expect(p, n, .Label)
 
 	case .Name, .Paren_Open:
+		if p.tok.text == "const" && p.ahead.kind == .Name {
+			n.kind = .Local
+			p.tok.text = "local"
+			keep(p, n)
+			const_name(p, n)
+			for keep_if(p, n, .Comma) {
+				const_name(p, n)
+			}
+			expect(p, n, .Set)
+			expr_list(p, n)
+			break
+		}
+
 		first := chain(p)
 		last := first.kids[len(first.kids) - 1]
 
@@ -332,7 +347,12 @@ function_body :: proc(p: ^Parser, n: ^Node) {
 	expect(p, n, .Paren_Open)
 	if p.tok.kind != .Paren_Close {
 		for !keep_if(p, n, .Dots) {
-			expect(p, n, .Name)
+			param := node(.Param, p.tok)
+			expect(p, param, .Name)
+			if keep_if(p, param, .Set) {
+				append(&param.kids, expr(p))
+			}
+			append(&n.kids, param)
 			if !keep_if(p, n, .Comma) {
 				break
 			}
@@ -380,6 +400,11 @@ expr :: proc(p: ^Parser) -> ^Node {
 
 @(private)
 operand :: proc(p: ^Parser, n: ^Node) {
+	if p.tok.text == "fn" && p.ahead.kind == .Paren_Open && !p.fn_is_name {
+		p.tok.kind = .Function
+		p.tok.text = "function"
+	}
+
 	#partial switch p.tok.kind {
 	case .Number, .String, .Nil, .True, .False, .Dots:
 		keep(p, n)
@@ -392,6 +417,10 @@ operand :: proc(p: ^Parser, n: ^Node) {
 		keep(p, f)
 		function_body(p, f)
 		append(&n.kids, f)
+	case .If:
+		append(&n.kids, if_value(p))
+	case .Text:
+		append(&n.kids, text(p))
 	case .Eof:
 		fail(p, "a value is missing here")
 	case:
@@ -533,4 +562,62 @@ loop_block :: proc(p: ^Parser, n: ^Node) {
 	p.loop = n
 	append(&n.kids, block(p))
 	p.loop = outer
+}
+
+@(private)
+has_fn_name :: proc(src: string) -> bool {
+	lx := lexer(src)
+	last: Token
+	tok := next(&lx)
+
+	for tok.kind != .Eof {
+		ahead := next(&lx)
+		if tok.text == "fn" && last.kind != .Dot && last.kind != .Colon {
+			if last.kind == .Function || ahead.kind != .Paren_Open {
+				return true
+			}
+		}
+		last = tok
+		tok = ahead
+	}
+	return false
+}
+
+@(private)
+const_name :: proc(p: ^Parser, n: ^Node) {
+	expect(p, n, .Name)
+	append(&n.kids, node(.Leaf, {.Name, "<const>", p.tok.line}))
+}
+
+@(private)
+if_value :: proc(p: ^Parser) -> ^Node {
+	n := node(.If_Value, p.tok)
+
+	for keep_if(p, n, .If) || keep_if(p, n, .Elseif) {
+		append(&n.kids, expr(p))
+		expect(p, n, .Then)
+		append(&n.kids, expr(p))
+	}
+	expect(p, n, .Else)
+	append(&n.kids, expr(p))
+	return n
+}
+
+@(private)
+text :: proc(p: ^Parser) -> ^Node {
+	n := node(.Text, p.tok)
+
+	for {
+		piece := p.tok.text
+		keep(p, n)
+		if piece[len(piece) - 1] == '`' {
+			return n
+		}
+
+		append(&n.kids, expr(p))
+		if p.tok.kind != .Text || p.tok.text[0] != '}' {
+			fail(p, "a '{' in this text never closes", n.tok.line)
+			return n
+		}
+	}
 }

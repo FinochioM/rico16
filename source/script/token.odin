@@ -2,7 +2,7 @@ package script
 
 Kind :: enum u8 {
 	Eof, Error,
-	Name, Number, String,
+	Name, Number, String, Text,
 
 	And, Break, Do, Else, Elseif, End, False, For, Function, Goto, If,
 	In, Local, Nil, Not, Or, Repeat, Return, Then, True, Until, While,
@@ -19,7 +19,7 @@ Kind :: enum u8 {
 
 SPELLING := [Kind]string {
 	.Eof = "end of cart", .Error = "error",
-	.Name = "name", .Number = "number", .String = "string",
+	.Name = "name", .Number = "number", .String = "string", .Text = "text",
 
 	.And = "and", .Break = "break", .Do = "do", .Else = "else",
 	.Elseif = "elseif", .End = "end", .False = "false", .For = "for",
@@ -56,14 +56,21 @@ Token :: struct {
 count :: proc(src: string) -> int {
 	lx := lexer(src)
 	n := 0
+	last: Token
 
 	for {
 		tok := next(&lx)
 		if tok.kind == .Eof {
 			return n
 		}
-		if tok.kind not_in FREE {
+
+		inside_text := tok.kind == .Text && tok.text[0] == '}'
+		if tok.kind not_in FREE && !inside_text {
 			n += 1
 		}
+		if tok.kind == .Name && last.kind == .Name && last.text == "const" {
+			n -= 1
+		}
+		last = tok
 	}
 }
