@@ -10,6 +10,7 @@ import "base:runtime"
 
 MAX_TOKENS :: 16384
 HOOK_COUNT :: 100000
+LISTS_SRC :: #load("lists.lua", string)
 
 Stop_Check :: proc() -> bool
 
@@ -18,6 +19,7 @@ Cart :: struct {
 	mem: ^rico.Memory,
 	err: string,
 	tokens: int,
+	warning: string,
 }
 
 load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: Stop_Check = nil)-> bool {
@@ -53,6 +55,10 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 	open_libs(cart.L)
 	register_api(cart.L, mem)
 
+	if lua.L_loadbuffer(cart.L, raw_data(LISTS_SRC), c.size_t(len(LISTS_SRC)), "=lists") == .OK {
+		lua.pcall(cart.L, 0, 0, 0)
+	}
+
 	if stop != nil {
 		lua.pushlightuserdata(cart.L, rawptr(stop))
 		lua.setfield(cart.L, lua.REGISTRYINDEX, "rico_stop")
@@ -82,6 +88,7 @@ unload :: proc(cart: ^Cart) {
 	}
 
 	delete(cart.err)
+	delete(cart.warning)
 	cart^ = {}
 }
 
@@ -117,6 +124,41 @@ set_error :: proc(cart: ^Cart) {
 	msg := lua.tostring(cart.L, -1)
 	cart.err = strings.clone_from_cstring(msg if msg != nil else "unknown error")
 	lua.pop(cart.L, 1)
+	add_hint(cart)
+}
+
+check_names :: proc(cart: ^Cart, source: string) {
+	if cart.L == nil || cart.mem.lang == .Fennel {
+		return
+	}
+
+	known := make([dynamic]string, context.temp_allocator)
+	lua.pushglobaltable(cart.L)
+	lua.pushnil(cart.L)
+	for lua.next(cart.L, -2) != 0 {
+		lua.pop(cart.L, 1)
+		if lua.type(cart.L, -1) == .STRING {
+			append(&known, strings.clone_from_cstring(lua.tostring(cart.L, -1), context.temp_allocator))
+		}
+	}
+	lua.pop(cart.L, 1)
+
+	cart.warning = strings.join(script.check_names(source, known[:]), "\n")
+	add_hint(cart)
+}
+
+@(private)
+add_hint :: proc(cart: ^Cart) {
+	rest := cart.warning
+	for line in strings.split_lines_iterator(&rest) {
+		name := strings.split(line, "'", context.temp_allocator)[1]
+		if strings.contains(cart.err, fmt.tprintf("global '%s'", name)) {
+			err := fmt.aprintf("%s\n%s", cart.err, line)
+		delete(cart.err)
+			cart.err = err
+			return
+		}
+	}
 }
 
 @(private)

@@ -186,9 +186,26 @@ run_game :: proc(con: ^Console) -> bool {
 		}
 	}
 	luabind.load(&con.game, con.ram, transmute([]byte)con.code, name, backend.escape_down)
+
+	luabind.check_names(&con.game, con.code)
+	show_warnings(con)
+
 	con.state = .Running
 
 	return true
+}
+
+show_warnings :: proc(con: ^Console) {
+	rest := con.game.warning
+	first := true
+
+	for line in strings.split_lines_iterator(&rest) {
+		shell_print(&con.shell, line, PROMPT)
+		if first {
+			editors.set_status(&con.ed, line, PROMPT)
+		}
+		first = false
+	}
 }
 
 save_rom :: proc(con: ^Console, name: string) {

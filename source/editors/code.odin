@@ -22,6 +22,7 @@ KEYWORDS := [?]string {
 	"and", "break", "do", "else", "elseif", "end", "false", "for",
 	"function", "goto", "if", "in", "local", "nil", "not", "or",
 	"repeat", "return", "then", "true", "until", "while",
+	"const", "continue", "fn",
 }
 
 API_NAMES := [?]string {
@@ -30,6 +31,7 @@ API_NAMES := [?]string {
 	"palt", "palset", "map", "mset", "mget", "mapsize", "camera", "mode7",
 	"mode7line", "spoke", "speek", "sslot", "voice", "sfx", "echo", "fget",
 	"fset", "t", "time", "clip", "stat", "dset", "dget",
+	"add", "del", "all",
 }
 
 FENNEL_KEYWORDS := [?]string {
@@ -532,6 +534,9 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 	cx := x
 	i := 0
 
+	in_text := false
+	braces := 0
+
 	for i < len(s) {
 		ch := s[i]
 		j := i + 1
@@ -548,6 +553,17 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 				}
 				j += 1
 			}
+			j = min(j + 1, len(s))
+			col = STRING
+		case ch == '`' || (ch == '}' && in_text && braces == 0):
+			for j < len(s) && s[j] != '`' && s[j] != '{' {
+				if s[j] == '\\' {
+					j += 1
+				}
+				j += 1
+			}
+			in_text = j < len(s) && s[j] == '{'
+			braces = 0
 			j = min(j + 1, len(s))
 			col = STRING
 		case is_digit(ch):
@@ -576,6 +592,12 @@ draw_code_line :: proc(mem: ^rico.Memory, s: string, x, y: int) {
 			}
 		case ch != ' ' && ch != '\t':
 			col = PUNCT
+			if ch == '{' {
+				braces += 1
+			}
+			if ch == '}' {
+				braces -= 1
+			}
 		}
 
 		for b in transmute([]u8)s[i:j] {
