@@ -7,6 +7,7 @@ import lua "vendor:lua/5.4"
 import "rico16:rico"
 import "rico16:script"
 import "base:runtime"
+import "core:math"
 
 MAX_TOKENS :: 16384
 HOOK_COUNT :: 100000
@@ -122,6 +123,60 @@ run_timers :: proc(cart: ^Cart) {
 
 draw :: proc(cart: ^Cart) {
 	call(cart, "_draw")
+	run_scan(cart)
+}
+
+@(private)
+run_scan :: proc(cart: ^Cart) {
+	if cart.mem == nil {
+		return
+	}
+
+	mem := cart.mem
+	mem.scan.on = false
+
+	if cart.L == nil || cart.err != "" {
+		return
+	}
+
+	if lua.getglobal(cart.L, "_scan") != c.int(lua.Type.FUNCTION) {
+		lua.pop(cart.L, 1)
+		return
+	}
+
+	_, h := rico.screen_size(mem)
+	palettes := mem.palettes
+
+	for y in 0..<h {
+		lua.pushvalue(cart.L, -1)
+		push_integer(cart.L, Integer(y))
+		if lua.pcall(cart.L, 1, 2, 0) != 0 {
+			set_error(cart)
+			break
+		}
+
+		mem.scan.shift[y] = result_int(cart.L, -2, 0)
+		mem.scan.line[y] = result_int(cart.L, -1, y)
+		mem.scan.palettes[y] = mem.palettes
+		lua.pop(cart.L, 2)
+	}
+
+	lua.pop(cart.L, 1)
+	mem.palettes = palettes
+	mem.scan.on = cart.err == ""
+}
+
+@(private)
+result_int :: proc(L: ^lua.State, i: c.int, def: int) -> int {
+	if lua.type(L, i) != .NUMBER {
+		return def
+	}
+
+	v := opt_num(L, i, 0)
+	if v > -10000 && v < 10000 {
+		return int(math.floor(v))
+	}
+	return def
 }
 
 call :: proc(cart: ^Cart, fn: cstring) {

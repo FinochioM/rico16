@@ -9,6 +9,8 @@ Gif :: struct {
 	native: []u8,
 	px: []u8,
 	body: [dynamic]byte,
+	first_pal: [256]u32,
+	own_colors: bool,
 }
 
 @(private)
@@ -36,15 +38,15 @@ gif_destroy :: proc(g: ^Gif) {
 }
 
 gif_frame :: proc(g: ^Gif, rgb: []u32) {
-	last := rgb[0] + 1
-	idx := u8(0)
+	if g.own_colors {
+		g.colors = 0
+	}
 
-	for c, i in rgb[:g.w * g.h] {
-		if c != last {
-			idx = color_index(g, c)
-			last = c
-		}
-		g.native[i] = idx
+	if !index_colors(g, rgb) && !g.own_colors {
+		g.first_pal = g.pal
+		g.own_colors = true
+		g.colors = 0
+		index_colors(g, rgb)
 	}
 
 	sw, sh := g.w * g.scale, g.h * g.scale
@@ -56,7 +58,13 @@ gif_frame :: proc(g: ^Gif, rgb: []u32) {
 
 	delay := u8(4) if g.frames % 3 == 2 else u8(3)
 	append(&g.body, 0x21, 0xf9, 4, 0, delay, 0, 0, 0)
-	append(&g.body, 0x2c, 0, 0, 0, 0, u8(sw), u8(sw >> 8), u8(sh), u8(sh >> 8), 0)
+	append(&g.body, 0x2c, 0, 0, 0, 0, u8(sw), u8(sw >> 8), u8(sh), u8(sh >> 8))
+	if g.own_colors {
+		append(&g.body, 0x87)
+		append_colors(&g.body, g.pal[:])
+	} else {
+		append(&g.body, 0)
+	}
 	lzw(&g.body, g.px)
 
 	g.frames += 1
@@ -69,9 +77,7 @@ gif_finish :: proc(g: ^Gif, allocator := context.allocator) -> []byte {
 	append(&out, "GIF89a")
 	append(&out, u8(sw), u8(sw >> 8), u8(sh), u8(sh >> 8), 0xf7, 0, 0)
 
-	for c in g.pal {
-		append(&out, u8(c >> 16), u8(c >> 8), u8(c))
-	}
+	append_colors(&out, g.first_pal[:] if g.own_colors else g.pal[:])
 
 	append(&out, 0x21, 0xff, 11)
 	append(&out, "NETSCAPE2.0")
@@ -84,20 +90,56 @@ gif_finish :: proc(g: ^Gif, allocator := context.allocator) -> []byte {
 }
 
 @(private)
-color_index :: proc(g: ^Gif, c: u32) -> u8 {
+append_colors :: proc(out: ^[dynamic]byte, pal: []u32) {
+	for c in pal {
+		append(out, u8(c >> 16), u8(c >> 8), u8(c))
+	}
+}
+
+@(private)
+index_colors :: proc(g: ^Gif, rgb: []u32) -> bool {
+	all_fit := true
+	last := rgb[0] + 1
+	idx := u8(0)
+
+	for c, i in rgb[:g.w * g.h] {
+		if c != last {
+			fits: bool
+			idx, fits = color_index(g, c)
+			all_fit = all_fit && fits
+			last = c
+		}
+		g.native[i] = idx
+	}
+	return all_fit
+}
+
+@(private)
+color_index :: proc(g: ^Gif, c: u32) -> (idx: u8, fits: bool) {
 	for i in 0..<g.colors {
 		if g.pal[i] == c {
-			return u8(i)
+			return u8(i), true
 		}
 	}
 
-	if g.colors == len(g.pal) {
-		return 0
+	if g.colors < len(g.pal) {
+		g.pal[g.colors] = c
+		g.colors += 1
+		return u8(g.colors - 1), true
 	}
 
-	g.pal[g.colors] = c
-	g.colors += 1
-	return u8(g.colors - 1)
+	best, best_d := 0, max(int)
+	for p, i in g.pal {
+		dr := int(p >> 16 & 0xff) - int(c >> 16 & 0xff)
+		dg := int(p >> 8 & 0xff) - int(c >> 8 & 0xff)
+		db := int(p & 0xff) - int(c & 0xff)
+		d := dr * dr + dg * dg + db * db
+
+		if d < best_d {
+			best, best_d = i, d
+		}
+	}
+	return u8(best), false
 }
 
 @(private)

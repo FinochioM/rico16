@@ -6,6 +6,8 @@ import "rico16:rico"
 draw_error :: proc(mem: ^rico.Memory, err: string, hint: string) {
 	w, h := rico.screen_size(mem)
 
+	rico.effects_off(mem)
+
 	rico.pal_reset(mem)
 	rico.camera(mem, 0, 0)
 	rico.sound_stop(mem)

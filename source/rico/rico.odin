@@ -44,6 +44,8 @@ Memory :: struct {
 	frames: int,
 	stats: Stats,
 	save: Save,
+	scan: Scan,
+	mosaic: int,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {
@@ -72,8 +74,16 @@ screen_size :: proc(mem: ^Memory) -> (w, h: int) {
 to_rgb :: proc(mem: ^Memory, out: []u32) {
 	w, h := screen_size(mem)
 
-	for i in 0..< w * h {
-		px := mem.screen[i]
-		out[i] = mem.palettes[px >> 4][px & 15]
+	if mem.scan.on {
+		scan_to_rgb(mem, out)
+	} else {
+		for i in 0..< w * h {
+			px := mem.screen[i]
+			out[i] = mem.palettes[px >> 4][px & 15]
+		}
+	}
+
+	if mem.mosaic > 1 {
+		mosaic_rgb(mem, out)
 	}
 }

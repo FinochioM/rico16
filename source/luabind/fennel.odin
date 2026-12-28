@@ -9,7 +9,7 @@ FENNEL_SRC :: #load("fennel.lua", string)
 FENNEL_COMPILE : string : `local fennel, src = ...
 local opts = {allowedGlobals = false, filename = "cart", correlate = true, ["error-pinpoint"] = false}
 fennel.compileString(src, opts)
-return fennel.compileString(src .. "\n(set _G._init _init) (set _G._update _update) (set _G._draw _draw)", opts)`
+return fennel.compileString(src .. "\n(set _G._init _init) (set _G._update _update) (set _G._draw _draw) (set _G._scan _scan)", opts)`
 
 compile_fennel :: proc(src: string, allocator := context.allocator) -> (out: string, err: string) {
 	L := lua.L_newstate()

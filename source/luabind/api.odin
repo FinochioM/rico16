@@ -52,6 +52,7 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"stat", l_stat},
 		{"dset", l_dset},
 		{"dget", l_dget},
+		{"mosaic", l_mosaic},
 	}
 
 	for f in fns {
@@ -546,4 +547,11 @@ l_dget :: proc "c" (L: ^lua.State) -> c.int {
 	push_integer(L, 65536)
 	lua.arith(L, .DIV)
 	return 1
+}
+
+@(private)
+l_mosaic :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	rico.mosaic(get_mem(L), opt_int(L, 1, 1))
+	return 0
 }
