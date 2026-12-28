@@ -183,7 +183,8 @@ l_spr :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 	flip_x := bool(lua.toboolean(L, 4))
 	flip_y := bool(lua.toboolean(L, 5))
-	rico.spr(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), flip_x, flip_y)
+	rico.spr(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), flip_x, flip_y,
+		opt_int(L, 6, 1), opt_int(L, 7, 1))
 
 	return 0
 }
@@ -195,7 +196,8 @@ l_sprx :: proc "c" (L: ^lua.State) -> c.int {
 	cy := f64(check_number(L, 3))
 	sx := opt_num(L, 5, 1)
 
-	rico.sprx(get_mem(L), arg_int(L, 1), cx, cy, opt_num(L, 4, 0), sx, opt_num(L, 6, sx))
+	rico.sprx(get_mem(L), arg_int(L, 1), cx, cy, opt_num(L, 4, 0), sx, opt_num(L, 6, sx),
+		opt_int(L, 7, 1), opt_int(L, 8, 1))
 
 	return 0
 }
@@ -279,7 +281,12 @@ l_palset :: proc "c" (L: ^lua.State) -> c.int {
 l_map :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 
-	rico.draw_map(get_mem(L), arg_int(L, 1), opt_int(L, 2, 0), opt_int(L, 3, 0))
+	only: u8 = 0
+	if !lua.isnoneornil(L, 4) {
+		only = 1 << uint(arg_int(L, 4) & 7)
+	}
+
+	rico.draw_map(get_mem(L), arg_int(L, 1), opt_int(L, 2, 0), opt_int(L, 3, 0), only)
 
 	return 0
 }

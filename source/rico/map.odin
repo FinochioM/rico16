@@ -51,12 +51,12 @@ mget :: proc(mem: ^Memory, layer, cx, cy: int) -> int {
 }
 
 @(private)
-map_texel :: proc(mem: ^Memory, m: ^Map_Layer, wx, wy: int) -> (c, p: u8, ok: bool) {
+map_texel :: proc(mem: ^Memory, m: ^Map_Layer, wx, wy: int, only: u8 = 0) -> (c, p: u8, ok: bool) {
 	px := wx %% (m.w * SPRITE_SIZE)
 	py := wy %% (m.h * SPRITE_SIZE)
 
 	n := m.tiles[(py / SPRITE_SIZE) * MAP_SIZE + px / SPRITE_SIZE]
-	if n == 0 {
+	if n == 0 || (only != 0 && mem.sprite_flags[n] & only == 0) {
 		return
 	}
 
@@ -65,7 +65,7 @@ map_texel :: proc(mem: ^Memory, m: ^Map_Layer, wx, wy: int) -> (c, p: u8, ok: bo
 	return c, mem.sprite_pal[n], true
 }
 
-draw_map :: proc(mem: ^Memory, layer, x, y: int) {
+draw_map :: proc(mem: ^Memory, layer, x, y: int, only: u8 = 0) {
 	if layer < 0 || layer >= MAP_LAYERS {
 		return
 	}
@@ -78,7 +78,7 @@ draw_map :: proc(mem: ^Memory, layer, x, y: int) {
 
 	for sy in 0..<h {
 		for sx in 0..<w {
-			if c, p, ok := map_texel(mem, m, sx - ox, sy - oy); ok {
+			if c, p, ok := map_texel(mem, m, sx - ox, sy - oy, only); ok {
 				plot(mem, sx, sy, c, p)
 			}
 		}

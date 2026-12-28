@@ -11,6 +11,7 @@ import "base:runtime"
 MAX_TOKENS :: 16384
 HOOK_COUNT :: 100000
 LISTS_SRC :: #load("lists.lua", string)
+TIMERS_SRC :: #load("timers.lua", string)
 
 Stop_Check :: proc() -> bool
 
@@ -59,6 +60,12 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 		lua.pcall(cart.L, 0, 0, 0)
 	}
 
+
+	if lua.L_loadbuffer(cart.L, raw_data(TIMERS_SRC), c.size_t(len(TIMERS_SRC)), "=timers") == .OK {
+		lua.pcall(cart.L, 0, 1, 0)
+		lua.setfield(cart.L, lua.REGISTRYINDEX, "rico_timers")
+	}
+
 	if stop != nil {
 		lua.pushlightuserdata(cart.L, rawptr(stop))
 		lua.setfield(cart.L, lua.REGISTRYINDEX, "rico_stop")
@@ -97,7 +104,20 @@ update :: proc(cart: ^Cart) {
 		cart.mem.frames += 1
 	}
 
+	run_timers(cart)
 	call(cart, "_update")
+}
+
+@(private)
+run_timers :: proc(cart: ^Cart) {
+	if cart.L == nil || cart.err != "" {
+		return
+	}
+
+	lua.getfield(cart.L, lua.REGISTRYINDEX, "rico_timers")
+	if lua.pcall(cart.L, 0, 0, 0) != 0 {
+		set_error(cart)
+	}
 }
 
 draw :: proc(cart: ^Cart) {

@@ -31,7 +31,7 @@ API_NAMES := [?]string {
 	"palt", "palset", "map", "mset", "mget", "mapsize", "camera", "mode7",
 	"mode7line", "spoke", "speek", "sslot", "voice", "sfx", "echo", "fget",
 	"fset", "t", "time", "clip", "stat", "dset", "dget",
-	"add", "del", "all",
+	"add", "del", "all", "after", "every", "cancel",
 }
 
 FENNEL_KEYWORDS := [?]string {

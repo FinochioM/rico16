@@ -6,6 +6,7 @@ import "core:math"
 SPRITE_SIZE :: 16
 MAX_SPRITES :: 512
 SHEET_COLS :: 16
+MAX_BLOCK :: 4
 
 sset :: proc(mem: ^Memory, x, y: int, c: u8) {
 	if x < 0 || y < 0 || x >= SHEET_COLS * SPRITE_SIZE || y >= MAX_SPRITES / SHEET_COLS * SPRITE_SIZE {
@@ -48,34 +49,49 @@ plot :: proc(mem: ^Memory, x, y: int, c, p: u8) {
 	mem.screen[y * w + x] = p << 4 | mem.draw_pal[c]
 }
 
-spr :: proc(mem: ^Memory, n, x, y: int, flip_x := false, flip_y := false) {
+@(private)
+block_texel :: proc(mem: ^Memory, n, px, py: int) -> (c, p: u8, ok: bool) {
+	col := n % SHEET_COLS + px / SPRITE_SIZE
+	cell := n + py / SPRITE_SIZE * SHEET_COLS + px / SPRITE_SIZE
+
+	if col >= SHEET_COLS || cell >= MAX_SPRITES {
+		return
+	}
+
+	c = mem.sprites[cell][(py % SPRITE_SIZE) * SPRITE_SIZE + px % SPRITE_SIZE]
+	return c, mem.sprite_pal[cell], true
+}
+
+spr :: proc(mem: ^Memory, n, x, y: int, flip_x := false, flip_y := false, w := 1, h := 1) {
 	if n < 0 || n >= MAX_SPRITES {
 		return
 	}
 
-	s := &mem.sprites[n]
-	p := mem.sprite_pal[n]
+	bw := clamp(w, 1, MAX_BLOCK) * SPRITE_SIZE
+	bh := clamp(h, 1, MAX_BLOCK) * SPRITE_SIZE
 	ox := x - mem.camera.x
 	oy := y - mem.camera.y
 
-	for sy in 0..<SPRITE_SIZE {
-		v := SPRITE_SIZE - 1 - sy if flip_y else sy
+	for sy in 0..<bh {
+		v := bh - 1 - sy if flip_y else sy
 
-		for sx in 0..<SPRITE_SIZE {
-			u := SPRITE_SIZE - 1 - sx if flip_x else sx
+		for sx in 0..<bw {
+			u := bw - 1 - sx if flip_x else sx
 
-			plot(mem, ox + sx, oy + sy, s[v * SPRITE_SIZE + u], p)
+			if c, p, ok := block_texel(mem, n, u, v); ok {
+				plot(mem, ox + sx, oy + sy, c, p)
+			}
 		}
 	}
 }
 
-sprx :: proc(mem: ^Memory, n: int, cx, cy: f64, angle: f64 = 0, scale_x: f64 = 1, scale_y: f64 = 1) {
+sprx :: proc(mem: ^Memory, n: int, cx, cy: f64, angle: f64 = 0, scale_x: f64 = 1, scale_y: f64 = 1, w := 1, h := 1) {
 	if n < 0 || n >= MAX_SPRITES || scale_x == 0 || scale_y == 0 {
 		return
 	}
 
-	s := &mem.sprites[n]
-	p := mem.sprite_pal[n]
+	bw := f64(clamp(w, 1, MAX_BLOCK) * SPRITE_SIZE)
+	bh := f64(clamp(h, 1, MAX_BLOCK) * SPRITE_SIZE)
 
 	ccx := cx - f64(mem.camera.x)
 	ccy := cy - f64(mem.camera.y)
@@ -86,29 +102,30 @@ sprx :: proc(mem: ^Memory, n: int, cx, cy: f64, angle: f64 = 0, scale_x: f64 = 1
 	if abs(cs) < 1e-9 {cs = 0}
 	if abs(sn) < 1e-9 {sn = 0}
 
-	HALF :: f64(SPRITE_SIZE) / 2
-	r := HALF * math.SQRT_TWO * max(abs(scale_x), abs(scale_y)) + 1
+	r := math.sqrt(bw * bw + bh * bh) / 2 * max(abs(scale_x), abs(scale_y)) + 1
 
-	w, h := screen_size(mem)
+	sw, sh := screen_size(mem)
 
 	x0 := max(int(math.floor(ccx - r)), 0)
-	x1 := min(int(math.ceil(ccx + r)), w - 1)
+	x1 := min(int(math.ceil(ccx + r)), sw - 1)
 	y0 := max(int(math.floor(ccy - r)), 0)
-	y1 := min(int(math.ceil(ccy + r)), h - 1)
+	y1 := min(int(math.ceil(ccy + r)), sh - 1)
 
 	for y in y0..=y1 {
 		for x in x0..=x1 {
 			dx := f64(x) + 0.5 - ccx
 			dy := f64(y) + 0.5 - ccy
 
-			u := (dx * cs - dy * sn) / scale_x + HALF
-			v := (dx * sn + dy * cs) / scale_y + HALF
+			u := (dx * cs - dy * sn) / scale_x + bw / 2
+			v := (dx * sn + dy * cs) / scale_y + bh / 2
 
-			if u < 0 || v < 0 || u >= SPRITE_SIZE || v >= SPRITE_SIZE {
+			if u < 0 || v < 0 || u >= bw || v >= bh {
 				continue
 			}
 
-			plot(mem, x, y, s[int(v) * SPRITE_SIZE + int(u)], p)
+			if c, p, ok := block_texel(mem, n, int(u), int(v)); ok {
+				plot(mem, x, y, c, p)
+			}
 		}
 	}
 }
