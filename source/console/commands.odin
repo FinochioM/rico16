@@ -29,6 +29,7 @@ run_command :: proc(con: ^Console, line: string) {
 	}
 
 	arg := args[1] if len(args) > 1 else ""
+	rest := strings.trim_space(strings.trim_space(line)[len(args[0]):])
 	sh := &con.shell
 
 	switch args[0] {
@@ -42,7 +43,7 @@ run_command :: proc(con: ^Console, line: string) {
 		if arg == "" {
 			shell_print(sh, "load what?", BAD)
 		} else {
-			load_rom(con, arg)
+			load_rom(con, rest)
 		}
 	case "run":
 		run_game(con)
@@ -53,11 +54,11 @@ run_command :: proc(con: ^Console, line: string) {
 			con.state = .Running
 		}
 	case "save":
-		save_rom(con, arg)
+		save_rom(con, rest)
 	case "ls":
 		list_dir(con)
 	case "cd":
-		change_dir(con, arg)
+		change_dir(con, rest)
 	case "cls":
 		shell_clear(sh)
 	case "export":

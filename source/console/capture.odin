@@ -23,12 +23,16 @@ capture_path :: proc(con: ^Console, ext: string) -> string {
 save_capture :: proc(con: ^Console, path: string, data: []byte) {
 	if !file_write(path, data) {
 		shell_print(&con.shell, fmt.tprintf("can't write %s", path), BAD)
+		note(con, "can't save here", BAD)
 		return
 	}
 
 	deliver(path)
 	shell_print(&con.shell, fmt.tprintf("saved %s", path), GOOD)
 	log.infof("saved %s", path)
+
+	_, file := path_split(path)
+	note(con, fmt.tprintf("saved %s", file))
 }
 
 screenshot :: proc(con: ^Console, w, h: int) {
@@ -44,6 +48,7 @@ gif_toggle :: proc(con: ^Console, w, h: int) {
 
 	cart.gif_start(&con.gif, w, h, CAPTURE_SCALE)
 	con.recording = true
+	con.note.left = 0
 	shell_print(&con.shell, "recording gif", GOOD)
 }
 

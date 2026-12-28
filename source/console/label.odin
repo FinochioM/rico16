@@ -2,8 +2,11 @@ package main
 
 import "core:image/png"
 import "core:strings"
+import "core:fmt"
 import "rico16:cart"
 import "rico16:rico"
+
+LABEL_EXISTS :: "it has a label already, F7 again replaces it"
 
 make_label :: proc(path: string) -> []u32 {
 	label := make([]u32, cart.LABEL_W * cart.LABEL_H, context.temp_allocator)
@@ -48,4 +51,48 @@ make_label :: proc(path: string) -> []u32 {
 	}
 
 	return label
+}
+
+label_shot :: proc(con: ^Console, w, h: int) {
+	if con.state != .Running || con.game.err != "" {
+		note(con, "run the cart to take its label", BAD)
+		return
+	}
+	if con.path == "" {
+		note(con, "save the cart first", BAD)
+		return
+	}
+
+	dir, _ := path_split(con.path)
+	name := cat(cart_name(con.path), ".label.png")
+	path := join(dir, name)
+
+	asked := con.note.left > 0 && con.note.text == LABEL_EXISTS
+	if file_exists(path) && !asked {
+		note(con, LABEL_EXISTS, PROMPT)
+		return
+	}
+
+	label := make([]u32, cart.LABEL_W * cart.LABEL_H, context.temp_allocator)
+	shrink := 2 if h > cart.LABEL_H else 1
+	left := (cart.LABEL_W - w / shrink) / 2
+	top := (cart.LABEL_H - h / shrink) / 2
+
+	for y in 0..<cart.LABEL_H {
+		for x in 0..<cart.LABEL_W {
+			sx, sy := (x - left) * shrink, (y - top) * shrink
+			if sx >= 0 && sy >= 0 && sx < w && sy < h {
+				label[y * cart.LABEL_W + x] = con.pixels[sy * w + sx]
+			}
+		}
+	}
+
+	png_data := cart.screenshot_png(label, cart.LABEL_W, cart.LABEL_H, 1, context.temp_allocator)
+	if !file_write(path, png_data) {
+		note(con, "can't save here", BAD)
+		return
+	}
+
+	note(con, fmt.tprintf("saved %s", name))
+	shell_print(&con.shell, fmt.tprintf("saved %s, save %s.png uses it", name, cart_name(con.path)), GOOD)
 }

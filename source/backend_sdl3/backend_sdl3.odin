@@ -113,6 +113,16 @@ process_events :: proc() -> bool {
 				if e.key.mod & CTRL_MODS != {} {
 					shortcut_key = shortcut_of(e.key.scancode)
 				}
+				if e.key.mod & CTRL_MODS != {} && !e.key.repeat {
+					#partial switch e.key.scancode {
+					case ._6:
+						pressed += {.F6}
+					case ._7:
+						pressed += {.F7}
+					case ._8:
+						pressed += {.F8}
+					}
+				}
 			case .TEXT_INPUT:
 				if sdl.GetModState() & CTRL_MODS == {} {
 					typed_len += copy(typed[typed_len:], string(e.text.text))
@@ -314,6 +324,8 @@ key_of :: proc(sc: sdl.Scancode) -> (platform.Key, bool) {
 			return .F6, true
 		case .F8:
 			return .F8, true
+		case .F7:
+		return .F7, true
 	}
 
 	return {}, false

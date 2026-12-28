@@ -51,6 +51,7 @@ Console :: struct {
 	last_check: f64,
 	gif: cart.Gif,
 	recording: bool,
+	note: Note,
 }
 
 console_init :: proc(con: ^Console) {
@@ -71,6 +72,7 @@ console_destroy :: proc(con: ^Console) {
 
 	delete(con.code)
 	delete(con.path)
+	delete(con.note.text)
 	free(con.rom)
 	free(con.ram)
 }
@@ -143,9 +145,11 @@ console_step :: proc(con: ^Console) -> bool {
 			con.state = .Editor
 		} else if editors.tab_key(&con.ed, keys) {
 			con.state = .Editor
+		} else if .Tab in keys {
+			complete(con)
 		} else if line, ok := shell_input(&con.shell, typed, keys); ok {
 			run_command(con, line)
-		}
+		} 
 	case .Running:
 		if .Escape in keys {
 			con.state = con.back
@@ -274,16 +278,25 @@ console_step :: proc(con: ^Console) -> bool {
 	} else {
 		rico.to_rgb(screen, con.pixels)
 	}
-	pf.present(con.pixels, w, h)
-
 	if .F6 in keys {
 		screenshot(con, w, h)
+	}
+
+	if .F7 in keys {
+		label_shot(con, w, h)
 	}
 
 	if .F8 in keys {
 		gif_toggle(con, w, h)
 	} else if ticked {
 		gif_step(con, w, h)
+	}
+
+	note_draw(con, w, h)
+	pf.present(con.pixels, w, h)
+
+	if ticked && con.note.left > 0 {
+		con.note.left -= 1
 	}
 
 	free_all(context.temp_allocator)
