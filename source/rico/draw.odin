@@ -1,7 +1,5 @@
 package rico
 
-import "core:slice"
-
 Clip :: struct {
 	x, y, w, h: int,
 	on: bool,
@@ -28,7 +26,8 @@ view :: proc(mem: ^Memory) -> (x0, y0, x1, y1: int) {
 cls :: proc(mem: ^Memory, col: u8 = 0) {
 	w, h := screen_size(mem)
 	mem.clip = {}
-	slice.fill(mem.screen[:w * h], col & 15)
+	mem.blend = .Off
+	put_row(mem, 0, w * h, col & 15)
 }
 
 camera :: proc(mem: ^Memory, x, y: int) {
@@ -46,7 +45,7 @@ pset :: proc(mem: ^Memory, x, y: int, col: u8) {
 		return
 	}
 
-	mem.screen[py * w + px] = mem.draw_pal[col & 15]
+	put(mem, py * w + px, mem.draw_pal[col & 15])
 }
 
 pget :: proc(mem: ^Memory, x, y: int) -> u8 {
@@ -108,7 +107,7 @@ rectfill :: proc(mem: ^Memory, x0, y0, x1, y1:int, col: u8) {
 
 	c := mem.draw_pal[col & 15]
 	for y in ay ..=by {
-		slice.fill(mem.screen[y * w + ax:y * w + bx + 1], c)
+		put_row(mem, y * w + ax, y * w + bx + 1, c)
 	}
 }
 

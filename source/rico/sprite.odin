@@ -46,7 +46,7 @@ plot :: proc(mem: ^Memory, x, y: int, c, p: u8) {
 		return
 	}
 
-	mem.screen[y * w + x] = p << 4 | mem.draw_pal[c]
+	put(mem, y * w + x, p << 4 | mem.draw_pal[c])
 }
 
 @(private)

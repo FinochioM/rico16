@@ -145,7 +145,7 @@ run_scan :: proc(cart: ^Cart) {
 	}
 
 	_, h := rico.screen_size(mem)
-	palettes := mem.palettes
+	palettes, tint := mem.palettes, mem.tint
 
 	for y in 0..<h {
 		lua.pushvalue(cart.L, -1)
@@ -158,11 +158,12 @@ run_scan :: proc(cart: ^Cart) {
 		mem.scan.shift[y] = result_int(cart.L, -2, 0)
 		mem.scan.line[y] = result_int(cart.L, -1, y)
 		mem.scan.palettes[y] = mem.palettes
+		mem.scan.tints[y] = mem.tint
 		lua.pop(cart.L, 2)
 	}
 
 	lua.pop(cart.L, 1)
-	mem.palettes = palettes
+	mem.palettes, mem.tint = palettes, tint
 	mem.scan.on = cart.err == ""
 }
 

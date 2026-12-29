@@ -46,6 +46,10 @@ Memory :: struct {
 	save: Save,
 	scan: Scan,
 	mosaic: int,
+	blend: Blend,
+	over: [SCREEN_MAX_W * SCREEN_MAX_H]u8,
+	mix: [SCREEN_MAX_W * SCREEN_MAX_H]Blend,
+	tint: Tint,
 }
 
 init :: proc(mem: ^Memory, mode: Mode) {
@@ -78,9 +82,9 @@ to_rgb :: proc(mem: ^Memory, out: []u32) {
 		scan_to_rgb(mem, out)
 	} else {
 		for i in 0..< w * h {
-			px := mem.screen[i]
-			out[i] = mem.palettes[px >> 4][px & 15]
+			out[i] = pixel_rgb(mem, &mem.palettes, i)
 		}
+		tint_row(out[:w * h], mem.tint)
 	}
 
 	if mem.mosaic > 1 {

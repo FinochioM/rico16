@@ -53,6 +53,8 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"dset", l_dset},
 		{"dget", l_dget},
 		{"mosaic", l_mosaic},
+		{"blend", l_blend},
+		{"tint", l_tint},
 	}
 
 	for f in fns {
@@ -141,9 +143,9 @@ l_circfill :: proc "c" (L: ^lua.State) -> c.int {
 @(private)
 l_print :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
+	x, y, col := opt_int(L, 2, 0), opt_int(L, 3, 0), arg_col(L, 4)
 	s := string(lua.L_tostring(L, 1, nil))
-	x := rico.print(get_mem(L), s, opt_int(L, 2, 0), opt_int(L, 3, 0), arg_col(L, 4))
-	push_integer(L, Integer(x))
+	push_integer(L, Integer(rico.print(get_mem(L), s, x, y, col)))
 	return 1
 }
 
@@ -553,5 +555,40 @@ l_dget :: proc "c" (L: ^lua.State) -> c.int {
 l_mosaic :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 	rico.mosaic(get_mem(L), opt_int(L, 1, 1))
+	return 0
+}
+
+@(private)
+l_blend :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	mem := get_mem(L)
+
+	if lua.isnoneornil(L, 1) {
+		mem.blend = .Off
+		return 0
+	}
+
+	switch string(lua.L_checkstring(L, 1)) {
+	case "add":
+		mem.blend = .Add
+	case "sub":
+		mem.blend = .Sub
+	case "half":
+		mem.blend = .Half
+	case:
+		lua.L_error(L, "blend takes \"add\", \"sub\", \"half\" or nothing")
+	}
+	return 0
+}
+
+@(private)
+l_tint :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	if lua.isnoneornil(L, 1) {
+		rico.tint(get_mem(L), 0, 0)
+	} else {
+		rico.tint(get_mem(L), u32(arg_int(L, 1) & 0xffffff), opt_int(L, 2, 8))
+	}
 	return 0
 }

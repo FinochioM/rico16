@@ -32,7 +32,7 @@ API_NAMES := [?]string {
 	"mode7line", "spoke", "speek", "sslot", "voice", "sfx", "echo", "fget",
 	"fset", "t", "time", "clip", "stat", "dset", "dget",
 	"add", "del", "all", "after", "every", "cancel",
-	"mosaic",
+	"mosaic", "blend", "tint",
 }
 
 FENNEL_KEYWORDS := [?]string {

@@ -7,6 +7,7 @@ Scan :: struct {
 	shift: [SCREEN_MAX_H]int,
 	line: [SCREEN_MAX_H]int,
 	palettes: [SCREEN_MAX_H][16][16]u32,
+	tints: [SCREEN_MAX_H]Tint,
 }
 
 mosaic :: proc(mem: ^Memory, n: int) {
@@ -16,6 +17,7 @@ mosaic :: proc(mem: ^Memory, n: int) {
 effects_off :: proc(mem: ^Memory) {
 	mem.scan.on = false
 	mem.mosaic = 1
+	mem.tint = {}
 }
 
 @(private)
@@ -27,12 +29,12 @@ scan_to_rgb :: proc(mem: ^Memory, out: []u32) {
 		from := mem.scan.line[y]
 
 		for x in 0..<w {
-			px: u8
+			out[y * w + x] = pal[0][0]
 			if from >= 0 && from < h {
-				px = mem.screen[from * w + (x - mem.scan.shift[y]) %% w]
+				out[y * w + x] = pixel_rgb(mem, pal, from * w + (x - mem.scan.shift[y]) %% w)
 			}
-			out[y * w + x] = pal[px >> 4][px & 15]
 		}
+		tint_row(out[y * w:(y + 1) * w], mem.scan.tints[y])
 	}
 }
 
