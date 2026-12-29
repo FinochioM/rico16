@@ -12,6 +12,12 @@ MAP_ERASER :: Rect{26, 13, 11, 12}
 MAP_SOLO :: Rect{94, 13, 11, 12}
 MAP_GRID :: Rect{110, 13, 11, 12}
 
+MAP_FLIP_H :: Rect{126, 13, 11, 12}
+MAP_FLIP_V :: Rect{138, 13, 11, 12}
+MAP_PAL_DOWN :: Rect{154, 13, 11, 12}
+MAP_PAL_VALUE :: Rect{166, 13, 28, 12}
+MAP_PAL_UP :: Rect{195, 13, 11, 12}
+
 LAYER_LABELS := [rico.MAP_LAYERS]string{"0", "1", "2", "3"}
 
 layer_rect :: proc(l: int) -> Rect {
@@ -98,6 +104,16 @@ map_update :: proc(ed: ^Editors, input: Input) {
 			ed.map_grid = !ed.map_grid
 		case 's':
 			ed.map_solo = !ed.map_solo
+		case 'h':
+			ed.tile_flip_x = !ed.tile_flip_x
+		case 'v':
+			ed.tile_flip_y = !ed.tile_flip_y
+		case '[':
+			tile_pal_step(ed, -1)
+		case ']':
+			tile_pal_step(ed, 1)
+		case '0':
+			tile_look(ed, 0)
 		}
 	}
 
@@ -106,6 +122,7 @@ map_update :: proc(ed: ^Editors, input: Input) {
 	if cx, cy, ok := map_cell(ed); ok {
 		if .Right in m.buttons {
 			ed.sprite = rico.mget(ed.rom, ed.layer, cx, cy)
+			tile_look(ed, rico.get_tile(ed.rom, ed.layer, cx, cy))
 			ed.size = 1
 			sheet_show(ed)
 		} else if .Left in m.buttons {
@@ -145,6 +162,19 @@ map_update :: proc(ed: ^Editors, input: Input) {
 		ed.map_grid = !ed.map_grid
 	}
 
+	if pressed_on(ed, MAP_FLIP_H) {
+		ed.tile_flip_x = !ed.tile_flip_x
+	}
+	if pressed_on(ed, MAP_FLIP_V) {
+		ed.tile_flip_y = !ed.tile_flip_y
+	}
+	if pressed_on(ed, MAP_PAL_DOWN) {
+		tile_pal_step(ed, -1)
+	}
+	if pressed_on(ed, MAP_PAL_UP) {
+		tile_pal_step(ed, 1)
+	}
+
 	sheet_update(ed)
 }
 
@@ -158,11 +188,8 @@ map_stamp :: proc(ed: ^Editors, u: ^Art_Undo, cx, cy: int, erase: bool) {
 				continue
 			}
 
-			n := ed.sprite + j * rico.SHEET_COLS + i
-			if erase {
-				n = 0
-			}
-			art_set(ed, u, .Tile, ed.layer, (cy + j) * rico.MAP_SIZE + cx + i, n)
+			tile := 0 if erase else int(brush_tile(ed, i, j))
+			art_set(ed, u, .Tile, ed.layer, (cy + j) * rico.MAP_SIZE + cx + i, tile)
 		}
 	}
 }
@@ -181,7 +208,7 @@ map_fill :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int) {
 		at := pop(&stack)
 		i := (at.x - x) %% ed.size
 		j := (at.y - y) %% ed.size
-		art_set(ed, u, .Tile, ed.layer, at.y * rico.MAP_SIZE + at.x, ed.sprite + j * rico.SHEET_COLS + i)
+		art_set(ed, u, .Tile, ed.layer, at.y * rico.MAP_SIZE + at.x, int(brush_tile(ed, i, j)))
 
 		for d in NEIGHBOURS {
 			nx, ny := at.x + d.x, at.y + d.y
@@ -201,14 +228,22 @@ map_fill :: proc(ed: ^Editors, u: ^Art_Undo, x, y: int) {
 }
 
 @(private)
-draw_tile :: proc(ed: ^Editors, n, x, y, scale: int, clip: Rect) {
+draw_tile :: proc(ed: ^Editors, tile: u16, x, y, scale: int, clip: Rect) {
 	S :: rico.SPRITE_SIZE
-	s := &ed.rom.sprites[n]
-	p := ed.rom.sprite_pal[n]
+	s := &ed.rom.sprites[tile & rico.TILE_SPRITE]
+	p := rico.tile_pal(ed.rom, tile)
 
 	for ty in 0..<S / scale {
 		for tx in 0..<S / scale {
-			c := s[ty * scale * S + tx * scale]
+			u, v := tx * scale, ty * scale
+			if tile & rico.TILE_FLIP_X != 0 {
+				u = S - 1 - u
+			}
+			if tile & rico.TILE_FLIP_Y != 0 {
+				v = S - 1 - v
+			}
+
+			c := s[v * S + u]
 			if c != 0 {
 				cpx(ed, x + tx, y + ty, c, p, clip)
 			}
@@ -228,6 +263,8 @@ map_draw :: proc(ed: ^Editors) {
 	separator(ed, layer_rect(0).x - 3)
 	separator(ed, MAP_SOLO.x - 3)
 	separator(ed, MAP_GRID.x - 3)
+	separator(ed, MAP_FLIP_H.x - 3)
+	separator(ed, MAP_PAL_DOWN.x - 3)
 
 	ax := MAP_VIEW.x - ed.map_x / s
 	ay := MAP_VIEW.y - ed.map_y / s
@@ -253,9 +290,9 @@ map_draw :: proc(ed: ^Editors) {
 					continue
 				}
 
-				n := int(ml.tiles[cy * rico.MAP_SIZE + cx])
-				if n != 0 {
-					draw_tile(ed, n, ax + cx * t, ay + cy * t, s, MAP_VIEW)
+				tile := ml.tiles[cy * rico.MAP_SIZE + cx]
+				if tile != 0 {
+					draw_tile(ed, tile, ax + cx * t, ay + cy * t, s, MAP_VIEW)
 				}
 			}
 		}
@@ -278,6 +315,13 @@ map_draw :: proc(ed: ^Editors) {
 		if ed.map_tool == .Fill {
 			side = t
 		}
+		if ed.map_tool == .Pen {
+			for j in 0..<ed.size {
+				for i in 0..<ed.size {
+					draw_tile(ed, brush_tile(ed, i, j), x + i * t, y + j * t, s, MAP_VIEW)
+				}
+			}
+		}
 		clip_frame(mem, {x + 1, y + 1, side - 2, side - 2}, MAP_VIEW, ACCENT)
 	}
 
@@ -290,6 +334,14 @@ map_draw :: proc(ed: ^Editors) {
 	icon_button(ed, MAP_SOLO, "s", ed.map_solo, int(Icon.Solo))
 	icon_button(ed, MAP_GRID, "#", ed.map_grid, int(Icon.Grid))
 
+	icon_button(ed, MAP_FLIP_H, "h", ed.tile_flip_x, int(Icon.Flip_H), true)
+	icon_button(ed, MAP_FLIP_V, "v", ed.tile_flip_y, int(Icon.Flip_V), true)
+
+	icon_button(ed, MAP_PAL_DOWN, "-", false, int(Icon.Minus), true)
+	icon_button(ed, MAP_PAL_UP, "+", false, int(Icon.Plus), true)
+	label := fmt.tprintf("pal %d", ed.tile_pal - 1) if ed.tile_pal > 0 else "pal -"
+	rico.print(mem, label, MAP_PAL_VALUE.x + (MAP_PAL_VALUE.w - rico.text_width(mem, label)) / 2, MAP_PAL_VALUE.y + 3, TEXT)
+
 	draw_sheet(ed)
 }
 
@@ -300,4 +352,27 @@ map_status :: proc(ed: ^Editors) -> string {
 	}
 
 	return fmt.tprintf("tile %d  layer %d", ed.sprite, ed.layer)
+}
+
+@(private)
+tile_look :: proc(ed: ^Editors, t: u16) {
+	ed.tile_flip_x = t & rico.TILE_FLIP_X != 0
+	ed.tile_flip_y = t & rico.TILE_FLIP_Y != 0
+	ed.tile_pal = 0
+	if t & rico.TILE_OWN_PAL != 0 {
+		ed.tile_pal = int(t >> rico.TILE_PAL_SHIFT) + 1
+	}
+}
+
+@(private)
+tile_pal_step :: proc(ed: ^Editors, d: int) {
+	ed.tile_pal = (ed.tile_pal + d) %% 17
+}
+
+@(private)
+brush_tile :: proc(ed: ^Editors, i, j: int) -> u16 {
+	u := ed.size - 1 - i if ed.tile_flip_x else i
+	v := ed.size - 1 - j if ed.tile_flip_y else j
+	n := ed.sprite + v * rico.SHEET_COLS + u
+	return rico.make_tile(n, ed.tile_flip_x, ed.tile_flip_y, ed.tile_pal - 1)
 }

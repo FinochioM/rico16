@@ -8,6 +8,7 @@ import "rico16:rico"
 
 HEADER :: "rico16 cart 2"
 HEADER_V1 :: "rico16 cart 1"
+HEADER_V3 :: "rico16 cart 3"
 SRAM_LINE :: 64
 
 SHEET_W :: rico.SHEET_COLS * rico.SPRITE_SIZE
@@ -36,7 +37,8 @@ clear :: proc(mem: ^rico.Memory) {
 write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, sram := true) -> string {
 	sb := strings.builder_make(allocator)
 
-	fmt.sbprintf(&sb, "%s\nmode %d\n", HEADER, int(mem.mode))
+	wide := has_tile_looks(mem)
+	fmt.sbprintf(&sb, "%s\nmode %d\n", HEADER_V3 if wide else HEADER, int(mem.mode))
 
 	strings.write_string(&sb, "__fennel__\n" if mem.lang == .Fennel else "__lua__\n")
 	strings.write_string(&sb, code)
@@ -49,7 +51,7 @@ write :: proc(mem: ^rico.Memory, code: string, allocator := context.allocator, s
 	write_gfx(&sb, mem)
 	write_sprpal(&sb, mem)
 	write_flags(&sb, mem)
-	write_maps(&sb, mem)
+	write_maps(&sb, mem, 4 if wide else 3)
 	if sram {
 		write_sram(&sb, mem)
 	}
@@ -65,10 +67,12 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 
 	header, _ := strings.split_lines_iterator(&rest)
 	header = strings.trim_space(header)
-	if header != HEADER && header != HEADER_V1 {
+	if header != HEADER && header != HEADER_V1 && header != HEADER_V3 {
 		return
 	}
 	v1 := header == HEADER_V1
+	digits := 4 if header == HEADER_V3 else 3
+
 
 	clear(mem)
 	mem.mode = .Standard
@@ -102,7 +106,7 @@ read :: proc(mem: ^rico.Memory, text: string, allocator := context.allocator) ->
 			case "__sprpal__":
 				read_sprpal(mem, line, row)
 			case "__map0__", "__map1__", "__map2__", "__map3__":
-				read_map(mem, int(section[5] - '0'), line, row)
+				read_map(mem, int(section[5] - '0'), line, row, digits)
 			case "__sram__":
 				read_sram(mem, line, row)
 			case "__samples__":
@@ -272,7 +276,7 @@ read_sprpal :: proc(mem: ^rico.Memory, line: string, row: int) {
 }
 
 @(private)
-write_maps :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
+write_maps :: proc(sb: ^strings.Builder, mem: ^rico.Memory, digits: int) {
 	for &m, layer in mem.maps {
 		last := -1
 		for y in 0..<m.h {
@@ -291,7 +295,7 @@ write_maps :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
 		fmt.sbprintf(sb, "__map%d__\n%d %d\n", layer, m.w, m.h)
 		for y in 0..=last {
 			for x in 0..<m.w {
-				hex(sb, int(m.tiles[y * rico.MAP_SIZE + x]), 3)
+				hex(sb, int(m.tiles[y * rico.MAP_SIZE + x]), digits)
 			}
 			strings.write_byte(sb, '\n')
 		}
@@ -299,7 +303,7 @@ write_maps :: proc(sb: ^strings.Builder, mem: ^rico.Memory) {
 }
 
 @(private)
-read_map :: proc(mem: ^rico.Memory, layer: int, line: string, row: int) {
+read_map :: proc(mem: ^rico.Memory, layer: int, line: string, row, digits: int) {
 	if row == 0 {
 		size := strings.fields(line, context.temp_allocator)
 		if len(size) == 2 {
@@ -310,8 +314,17 @@ read_map :: proc(mem: ^rico.Memory, layer: int, line: string, row: int) {
 		return
 	}
 
-	for x in 0..<len(line) / 3 {
-		rico.mset(mem, layer, x, row - 1, unhex(line, x * 3, 3))
+	m := &mem.maps[layer]
+	if row > m.h {
+		return
+	}
+
+	for x in 0..<min(len(line) / digits, m.w) {
+		t := u16(unhex(line, x * digits, digits))
+		if digits == 3 {
+			t &= rico.TILE_SPRITE
+		}
+		m.tiles[(row - 1) * rico.MAP_SIZE + x] = t
 	}
 }
 
@@ -557,4 +570,16 @@ read_flags :: proc(mem: ^rico.Memory, line: string, row: int) {
 	for col in 0..<min(len(line) / 2, rico.SHEET_COLS) {
 		rico.fset(mem, row * rico.SHEET_COLS + col, u8(unhex(line, col * 2, 2)))
 	}
+}
+
+@(private)
+has_tile_looks :: proc(mem: ^rico.Memory) -> bool {
+	for &m in mem.maps {
+		for t in m.tiles {
+			if t > rico.TILE_SPRITE {
+				return true
+			}
+		}
+	}
+	return false
 }

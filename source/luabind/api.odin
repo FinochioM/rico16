@@ -55,6 +55,7 @@ register_api :: proc(L: ^lua.State, mem: ^rico.Memory) {
 		{"mosaic", l_mosaic},
 		{"blend", l_blend},
 		{"tint", l_tint},
+		{"mlook", l_mlook},
 	}
 
 	for f in fns {
@@ -298,7 +299,9 @@ l_map :: proc "c" (L: ^lua.State) -> c.int {
 l_mset :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 
-	rico.mset(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), arg_int(L, 4))
+	flip_x := bool(lua.toboolean(L, 5))
+	flip_y := bool(lua.toboolean(L, 6))
+	rico.mset(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3), arg_int(L, 4), flip_x, flip_y, opt_int(L, 7, -1))
 	return 0
 }
 
@@ -591,4 +594,19 @@ l_tint :: proc "c" (L: ^lua.State) -> c.int {
 		rico.tint(get_mem(L), u32(arg_int(L, 1) & 0xffffff), opt_int(L, 2, 8))
 	}
 	return 0
+}
+
+@(private)
+l_mlook :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+
+	t := rico.get_tile(get_mem(L), arg_int(L, 1), arg_int(L, 2), arg_int(L, 3))
+	lua.pushboolean(L, b32(t & rico.TILE_FLIP_X != 0))
+	lua.pushboolean(L, b32(t & rico.TILE_FLIP_Y != 0))
+	if t & rico.TILE_OWN_PAL == 0 {
+		return 2
+	}
+
+	push_integer(L, Integer(t >> rico.TILE_PAL_SHIFT))
+	return 3
 }

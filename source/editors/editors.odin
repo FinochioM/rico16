@@ -124,6 +124,9 @@ Editors :: struct {
 	map_tool: Tool,
 	map_zoom: int,
 	map_grid, map_solo: bool,
+
+	tile_flip_x, tile_flip_y: bool,
+	tile_pal: int,
 }
 
 init :: proc(ed: ^Editors, rom: ^rico.Memory) {
