@@ -119,7 +119,7 @@ package() {
     mkdir -p "$res/carts"
     players "$res"
     check "$res"
-    cp carts/*.r16 "$res/carts/"
+    cp $(git ls-files 'carts/*.r16') "$res/carts/"
     rmdir "$dir/carts"
     "${RCODESIGN:-$(command -v rcodesign || echo "$HOME/rcodesign/rcodesign")}" sign "$dir/RICO-16.app" >/dev/null
   elif [ "$os" = linux ]; then
@@ -132,7 +132,7 @@ package() {
   if [ "$os" != macos ]; then
     players "$dir"
     check "$dir"
-    cp carts/*.r16 "$dir/carts/"
+    cp $(git ls-files 'carts/*.r16') "$dir/carts/"
   fi
   sed "s/{{version}}/$version/" scripts/readme.txt > "$dir/README.txt"
   cp LICENSE "$dir/LICENSE.txt"
