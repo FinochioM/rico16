@@ -14,7 +14,7 @@ START
 It boots into a small hello cart. Press esc to go between the
 shell and the editors. Type help in the shell to see the commands.
 
-  load carts/spin.r16   load a cart
+  load carts/chip.r16   load a cart
   run                   run it (esc stops it, even if it's stuck)
   save mygame           save as mygame.r16
   save mygame.r16.png   save as a png with a label
