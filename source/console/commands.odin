@@ -160,7 +160,7 @@ sync_code :: proc(con: ^Console) {
 
 	con.ed.code.changed = false
 	delete(con.code)
-	con.code = strings.clone(string(con.ed.code.text[:]))
+	con.code = editors.full_code(&con.ed)
 	con.ed.tokens = luabind.count_tokens(con.code, con.rom.lang)
 }
 

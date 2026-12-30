@@ -8,6 +8,7 @@ import "rico16:rico"
 import "rico16:script"
 import "base:runtime"
 import "core:math"
+import "core:strconv"
 
 MAX_TOKENS :: 16384
 HOOK_COUNT :: 100000
@@ -22,12 +23,14 @@ Cart :: struct {
 	err: string,
 	tokens: int,
 	warning: string,
+	source: string,
 }
 
 load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: Stop_Check = nil)-> bool {
 	unload(cart)
 
 	cart.mem = mem
+	cart.source = strings.clone(string(source))
 
 	cart.tokens = count_tokens(string(source), mem.lang)
 	if cart.tokens > MAX_TOKENS {
@@ -41,6 +44,7 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 		lua_src, err := compile_fennel(string(source), context.temp_allocator)
 		if err != "" {
 			cart.err = strings.clone(err)
+			add_place(cart)
 			return false
 		}
 		code = transmute([]byte)lua_src
@@ -48,6 +52,7 @@ load :: proc(cart: ^Cart, mem: ^rico.Memory, source: []byte, name:string, stop: 
 		lua_src, err, line := script.compile(string(source), context.temp_allocator)
 		if err != "" {
 			cart.err = fmt.aprintf("%s:%d: %s", name, line, err)
+			add_place(cart)
 			return false
 		}
 		code = transmute([]byte)lua_src
@@ -97,6 +102,7 @@ unload :: proc(cart: ^Cart) {
 
 	delete(cart.err)
 	delete(cart.warning)
+	delete(cart.source)
 	cart^ = {}
 }
 
@@ -200,6 +206,7 @@ set_error :: proc(cart: ^Cart) {
 	msg := lua.tostring(cart.L, -1)
 	cart.err = strings.clone_from_cstring(msg if msg != nil else "unknown error")
 	lua.pop(cart.L, 1)
+	add_place(cart)
 	add_hint(cart)
 }
 
@@ -272,5 +279,23 @@ stop_hook :: proc "c" (L: ^lua.State, ar: ^lua.Debug) {
 
 	if stop != nil && stop() {
 		lua.L_error(L, "stopped with esc")
+	}
+}
+
+@(private)
+add_place :: proc(cart: ^Cart) {
+	for part in strings.split(cart.err, ":", context.temp_allocator) {
+		line, ok := strconv.parse_int(part, 10)
+		if !ok {
+			continue
+		}
+
+		place := script.line_name(cart.source, line)
+		if strings.has_prefix(place, "tab") {
+			err := fmt.aprintf("%s\n%s", cart.err, place)
+			delete(cart.err)
+			cart.err = err
+		}
+		return
 	}
 }

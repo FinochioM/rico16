@@ -64,37 +64,28 @@ Code_Editor :: struct {
 	copied: [dynamic]u8,
 	finding: bool,
 	query: [dynamic]u8,
+	tabs: [dynamic]Code_Tab,
+	tab: int,
 }
 
 set_code :: proc(ed: ^Editors, code: string) {
 	ce := &ed.code
 
-	clear(&ce.text)
-	append(&ce.text, code)
+	tabs_clear(ce)
+	split_tabs(ce, code)
+	take_out(ce, 0)
 
-	ce.cursor = 0
-	ce.anchor = -1
 	ce.want_x = 0
-	ce.top = 0
-	ce.left = 0
 	ce.changed = false
-	ce.typing = false
 	ce.finding = false
-	clear_snapshots(&ce.undo)
-	clear_snapshots(&ce.redo)
 	art_clear(&ed.sprite_undo)
 	art_clear(&ed.map_undo)
 	art_clear(&ed.sfx_undo)
-
-	index_lines(ce)
 }
 
 code_destroy :: proc(ce: ^Code_Editor) {
-	clear_snapshots(&ce.undo)
-	clear_snapshots(&ce.redo)
-	delete(ce.undo)
-	delete(ce.redo)
-	delete(ce.text)
+	tabs_clear(ce)
+	delete(ce.tabs)
 	delete(ce.lines)
 	delete(ce.copied)
 	delete(ce.query)
@@ -304,6 +295,11 @@ code_update :: proc(ed: ^Editors, input: Input) -> Action {
 
 	if input.shortcut == 'f' {
 		start_find(ed)
+		return .None
+	}
+
+	if input.shortcut == '\t' {
+		open_tab(ce, (ce.tab + (-1 if shift else 1)) %% len(ce.tabs))
 		return .None
 	}
 
@@ -783,13 +779,13 @@ lower :: proc(ch: u8) -> u8 {
 }
 
 @(private)
-match_at :: proc(ce: ^Code_Editor, pos: int) -> bool {
-	if pos + len(ce.query) > len(ce.text) {
+match_at :: proc(text, query: []u8, pos: int) -> bool {
+	if pos + len(query) > len(text) {
 		return false
 	}
 
-	for ch, i in ce.query {
-		if lower(ce.text[pos + i]) != lower(ch) {
+	for ch, i in query {
+		if lower(text[pos + i]) != lower(ch) {
 			return false
 		}
 	}
@@ -799,18 +795,24 @@ match_at :: proc(ce: ^Code_Editor, pos: int) -> bool {
 
 @(private)
 find_next :: proc(ce: ^Code_Editor, from: int) -> bool {
-	n := len(ce.text)
-	if len(ce.query) == 0 || n == 0 {
+	if len(ce.query) == 0 {
 		return false
 	}
 
-	for i in 0..<n {
-		pos := (from + i) % n
-		if match_at(ce, pos) {
-			ce.anchor = pos
-			ce.cursor = pos + len(ce.query)
-			return true
+	start := from
+	for step in 0..=len(ce.tabs) {
+		i := (ce.tab + step) % len(ce.tabs)
+		text := tab_text(ce, i)
+
+		for pos in start..<len(text) {
+			if match_at(text, ce.query[:], pos) {
+				go_tab(ce, i)
+				ce.anchor = pos
+				ce.cursor = pos + len(ce.query)
+				return true
+			}
 		}
+		start = 0
 	}
 
 	return false
@@ -824,11 +826,14 @@ find_count :: proc(ce: ^Code_Editor) -> (index, total: int) {
 
 	lo, _, ok := selection(ce)
 
-	for pos in 0..=len(ce.text) - len(ce.query) {
-		if match_at(ce, pos) {
-			total += 1
-			if ok && pos == lo {
-				index = total
+	for i in 0..<len(ce.tabs) {
+		text := tab_text(ce, i)
+		for pos in 0..<len(text) {
+			if match_at(text, ce.query[:], pos) {
+				total += 1
+				if ok && i == ce.tab && pos == lo {
+					index = total
+				}
 			}
 		}
 	}

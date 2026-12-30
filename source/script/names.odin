@@ -36,7 +36,7 @@ check_names :: proc(src: string, known: []string) -> []string {
 		if len(typos) == MAX_TYPOS {
 			continue
 		}
-		msg := fmt.tprintf("line %d: '%s' is never set", tok.line, tok.text)
+		msg := fmt.tprintf("%s: '%s' is never set", line_name(src, tok.line), tok.text)
 		if like := closest(names.set[:len(names.set) - 1], tok.text); like != "" {
 			msg = fmt.tprintf("%s, did you mean '%s'?", msg, like)
 		}

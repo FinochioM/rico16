@@ -203,6 +203,11 @@ update :: proc(ed: ^Editors, input: Input) -> Action {
 				ed.tab = t
 			}
 		}
+
+		if ed.tab == .Code {
+			code_tabs_click(ed)
+		}
+
 		return .None
 	}
 
@@ -278,6 +283,10 @@ draw :: proc(ed: ^Editors) {
 			col = BRIGHT
 		}
 		rico.print(mem, TAB_NAMES[t], x0, 1, col)
+	}
+
+	if ed.tab == .Code {
+		code_tabs_draw(ed)
 	}
 
 	if has(ed, .Statusbar) {

@@ -379,6 +379,8 @@ shortcut_of :: proc(sc: sdl.Scancode) -> u8 {
 			return '1' + u8(int(sc) - int(sdl.Scancode._1))
 		case ._0:
 			return '0'
+		case .TAB:
+			return '\t'
 	}
 
 	return 0
