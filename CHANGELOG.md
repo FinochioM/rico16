@@ -1,4 +1,24 @@
 # Changelog
+## 0.8.0
+most of this update comes from users feedback, thanks a lot for using rico
+
+new syntax for lua carts, things like `+=` or `-=`.
+`if` can be used as a value. it can also be a one line statement.
+`continue` added
+`add`, `del` and `all` functionalities for lists.
+new timers with `after`, `every` and `cancel`
+`blend` callback for transparency and lights. `tint` for modifying the whole screen.
+`_scan(y)` callback. it runs for every line of the screen, it can be used for gradients or reflections.
+`mosaic(n)` callback. it can be used to pixelate the screen
+`spr` and `sprx` take new parameters. you can draw bigger blocks of sprites up to 4x4
+map tiles have their own flip and palette.
+`map` got flags, so you can draw things in front of the player directly from the map
+code tabs added, its an early implementation, ctrl+f searches in all tabs
+tab key in the console completes the commands
+F6 and F8 show a message when they save. F7 saves the screen as the cart label.
+fixed a bug on `print` when used without a color
+fixed a bug on gifs where it tried using every color in the palette
+
 ## 0.7.0
 added libretro core to rico.
 carts can be played in retroarch (linux, windows and mac)

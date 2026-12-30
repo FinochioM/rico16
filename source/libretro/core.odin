@@ -77,7 +77,7 @@ retro_deinit :: proc "c" () {
 retro_get_system_info :: proc "c" (info: ^System_Info) {
 	info^ = {
 		library_name = "RICO-16",
-		library_version = "0.7.0",
+		library_version = "0.8.0",
 		valid_extensions = "png|r16",
 		need_fullpath = false,
 		block_extract = false,
